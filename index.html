@@ -1770,8 +1770,13 @@ function load(){
     if (!raw) return false;
     const d = JSON.parse(raw);
     if (d.meta) Object.assign(state.meta, d.meta);
-    if (Array.isArray(d.rules) && d.rules.length) state.rules = d.rules;
-    if (d.rulePreset) state.rulePreset = d.rulePreset;
+    if (Array.isArray(d.rules) && d.rules.length){
+      state.rules = d.rules;
+      /* session créée par une version antérieure : les règles n'ont pas de champ
+         « sous-titre » → on les marque comme personnalisées plutôt que de faire
+         croire qu'elles correspondent au plan sélectionné */
+      state.rulePreset = d.rulePreset || "custom";
+    }
     if (Array.isArray(d.records)) state.records = d.records;
     if (d.mapping) state.mapping = d.mapping;
     if (typeof d.headerRow === "number") state.headerRow = d.headerRow;
