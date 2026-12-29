@@ -13,15 +13,33 @@ fichier **Excel (`.xlsx`, `.xls`), CSV (`.csv`) ou PDF (`.pdf`)** d'états finan
 | Source | Mécanisme |
 |---|---|
 | **Excel / CSV** | [SheetJS](https://sheetjs.com/) (CDN) — détection automatique des feuilles et des colonnes **Compte / Libellé / N / N-1**, mapping manuel si besoin, exclusion des lignes de sous-totaux |
-| **PDF** | [pdf.js](https://mozilla.github.io/pdf.js/) (CDN) — extraction du texte ligne par ligne (regroupement par coordonnée Y), prévisualisation, affectation rapide **Bilan / État de résultat / Notes & Rapport / Manuel**, avec **saisie manuelle de secours** si le PDF est scanné |
+| **PDF** | [pdf.js](https://mozilla.github.io/pdf.js/) (CDN) — extraction du texte **avec les positions des cellules** (colonnes repérées par coordonnée X, fiable même quand un montant contient la référence de note : `13 (26 960,872)`), détection automatique des **métadonnées** (société, matricule fiscal, adresse, date de clôture, devise, millésimes N / N-1) et **import en un clic** ⚡ |
+
+### Import PDF en un clic ⚡
+| Bouton | Rôle |
+|---|---|
+| **⚡ Import automatique** | Détecte l'en-tête + les colonnes, puis importe les **comptes détaillés des notes** (dé-dupliqués par numéro de compte) ; à défaut, les **rubriques des états** (Bilan / État de résultat) |
+| **📇 Comptes (notes)** | Force la source « comptes » |
+| **📊 États (Bilan / Résultat)** | Force la source « états » — jamais les deux en même temps (double comptage signalé) |
+
+Le repli manuel reste disponible : affectation ligne par ligne, ajout rapide, saisie manuelle pour un PDF scanné.
 
 ### Traitement
-- **Agrégation par rubrique** via des règles de préfixes de comptes entièrement éditables (ajout / suppression / drapeau « trésorerie »).
+- **Plans comptables intégrés** : `PCG Tunisie` (défaut) ou `PCG France`, commutables, puis éditables à la main.
+- **Rubriques + sous-titres** : chaque rubrique possède un champ *Sous-titre* (ex. « Actifs courants »)
+  qui devient un **en-tête de groupe avec sous-total automatique** dans le rapport.
+- **Agrégation par préfixes de comptes** la plus longue possible, éditables (ajout / suppression / drapeau « trésorerie »).
 - **Édition avant export** : table de données éditable ligne à ligne, ajout rapide multi-lignes.
 - **Contrôle d'équilibre automatique** : `Actif = Passif`, puis `Actif = Passif + Résultat` — badge ✔/✘ en direct.
+- **Décimales adaptatives** : l'affichage suit la précision des données (2 pour l'EUR, 3 pour les millimes…)
+  pour que le total affiché soit toujours égal à la somme des lignes.
 
-### Rapport généré (7 onglets)
-Couverture · Sommaire · Présentation · Bilan · État de résultat · Flux de trésorerie · Notes & Rapport
+### Rapport généré
+- **Onglets gérables** : renommer, réordonner (↑ ↓), masquer (œil), supprimer, et **ajouter des onglets
+  personnalisés** (titre + contenu). Les onglets masqués n'apparaissent ni à l'écran ni à l'impression.
+- Onglets de base : Couverture · Sommaire · Présentation · Bilan · État de résultat · Flux de trésorerie · Notes & Rapport
+- **Couverture enrichie** : société, adresse, **matricule fiscal**, **date de clôture**, période, devise, équilibre.
+- **Images embarquées** : logo, signature, scan… insérés en `data-URI` (rien ne casse, tout s'imprime).
 
 ### Raw HTML
 - Deux vues : **Aperçu en live** (iframe) et **Code HTML Raw** (éditeur).
@@ -34,11 +52,11 @@ Couverture · Sommaire · Présentation · Bilan · État de résultat · Flux d
 
 1. Ouvrir `index.html` dans Chrome / Edge / Firefox.
 2. 📂 **Importer Excel / CSV** ou 📄 **Importer PDF** (ou 🧪 **Exemple** pour un jeu de données équilibré).
-3. Vérifier le mapping des colonnes → **Construire les données**.
-4. Affecter les lignes du PDF (le cas échéant) → **Appliquer les affectations**.
-5. Contrôler l'équilibre, éditer les métadonnées et les notes.
-6. **Copier Raw** ou **Télécharger `.html`** → le fichier exporté est un site autonome.
-7. **Imprimer / PDF** pour une sortie A4.
+3. PDF : cliquer **⚡ Import automatique** — société, matricule fiscal, période et colonnes sont détectés,
+   puis les comptes (ou les rubriques d'état) sont importés. Excel/CSV : vérifier le mapping → **Construire les données**.
+4. Vérifier l'équilibre, les rubriques / sous-titres, les onglets et les métadonnées.
+5. **Copier Raw** ou **Télécharger `.html`** → le fichier exporté est un site autonome.
+6. **Imprimer / PDF** pour une sortie A4.
 
 ## 🛠️ Développement
 

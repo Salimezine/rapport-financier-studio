@@ -94,6 +94,27 @@
   .pdline select{background:#0f1625;border:1px solid var(--line);border-radius:5px;font-size:11px;padding:2px 3px;max-width:118px}
   .pdline .idx{color:var(--muted);font-size:10.5px;width:26px;text-align:right;flex:none}
 
+  /* gestionnaire d'onglets */
+  .tablist{border:1px solid var(--line);border-radius:8px;margin-top:8px;overflow:hidden}
+  .tabrow{display:flex;gap:6px;align-items:center;padding:5px 7px;border-bottom:1px solid #1e2941}
+  .tabrow:last-child{border-bottom:0}
+  .tabrow input[type=text]{flex:1;min-width:0;background:#0f1625;border:1px solid var(--line);border-radius:5px;padding:3px 6px;font-size:12px;outline:none}
+  .tabrow input[type=text]:focus{border-color:var(--accent)}
+  .tabrow .move{background:#0f1625;border:1px solid var(--line);border-radius:5px;color:var(--muted);cursor:pointer;font-size:11px;padding:2px 6px}
+  .tabrow .move:hover{color:var(--accent);border-color:var(--accent)}
+  .tabrow .eye{background:#0f1625;border:1px solid var(--line);border-radius:5px;cursor:pointer;font-size:12px;padding:2px 6px}
+  .tabrow.off{opacity:.45}
+  .tabrow .kind{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 4px;flex:none}
+
+  /* images / pièces jointes */
+  .imglist{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+  .imgrow{border:1px solid var(--line);border-radius:8px;padding:7px;display:flex;gap:8px;align-items:flex-start}
+  .imgrow img{width:56px;height:56px;object-fit:cover;border-radius:5px;border:1px solid var(--line);flex:none;background:#0f1625}
+  .imgrow .meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+  .imgrow .meta input,.imgrow .meta select{width:100%;background:#0f1625;border:1px solid var(--line);border-radius:5px;padding:3px 6px;font-size:11.5px;outline:none}
+  .imgrow .meta input:focus,.imgrow .meta select:focus{border-color:var(--accent)}
+  .imgrow .fname{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
   .toast{position:fixed;bottom:52px;left:50%;transform:translateX(-50%) translateY(20px);background:#1d2942;border:1px solid var(--accent);
     color:var(--txt);padding:9px 16px;border-radius:9px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:80vw;text-align:center}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -187,17 +208,25 @@
       </details>
 
       <details open>
-        <summary>4. Rubriques &amp; agrégation</summary>
+        <summary>4. Rubriques, sous-titres &amp; agrégation</summary>
         <div class="body">
+          <div class="row">
+            <label>Plan</label>
+            <select class="field" id="rulePreset">
+              <option value="tunisie">PCG Tunisie</option>
+              <option value="france">PCG France</option>
+              <option value="custom">Personnalisé</option>
+            </select>
+          </div>
           <table class="mini" id="ruleTable">
-            <thead><tr><th style="width:96px">Section</th><th>Rubrique</th><th style="width:112px">Préfixes</th><th style="width:30px" title="Compte de trésorerie">💰</th><th style="width:22px"></th></tr></thead>
+            <thead><tr><th style="width:84px">Section</th><th style="width:96px">Sous-titre</th><th>Rubrique</th><th style="width:96px">Préfixes</th><th style="width:26px" title="Compte de trésorerie">💰</th><th style="width:22px"></th></tr></thead>
             <tbody></tbody>
           </table>
           <div class="row">
             <button class="btn sm" id="btnAddRule">➕ Rubrique</button>
             <button class="btn sm" id="btnResetRules">↺ Réinitialiser</button>
           </div>
-          <div class="hint">Un compte est rattaché à la rubrique dont le <b>préfixe</b> le plus long correspond. Les comptes non reconnus apparaissent dans « Non classés ».</div>
+          <div class="hint"><b>Sous-titre</b> = en-tête de groupe + <b>sous-total automatique</b> dans le rapport (ex. « Actifs courants »). Un compte est rattaché à la rubrique dont le <b>préfixe</b> le plus long correspond ; sinon il va dans « Non classés ».</div>
         </div>
       </details>
 
@@ -213,20 +242,29 @@
         </div>
       </details>
 
-      <details>
-        <summary>6. PDF : extraction &amp; affectation</summary>
+      <details open>
+        <summary>6. PDF : import intelligent</summary>
         <div class="body">
           <div class="row">
-            <button class="btn sm" id="btnPdfExtract">🔍 Extraire le texte du PDF</button>
+            <button class="btn sm" id="btnPdfExtract">🔍 Extraire le texte</button>
             <span class="badge neutral" id="pdfStat">aucun PDF</span>
           </div>
-          <div class="hint">Affectez chaque ligne extraite : <b>Bilan</b> / <b>État de résultat</b> → données chiffrées, <b>Rapport</b> → notes, <b>Manuel</b> → saisie libre. PDF scanné (image) : utilisez la saisie manuelle ci-dessous.</div>
+          <div class="row" style="margin-top:4px">
+            <button class="btn sm primary" id="btnPdfAuto" style="flex:1">⚡ Import automatique</button>
+          </div>
+          <div class="row">
+            <button class="btn sm" id="btnPdfAccounts">📇 Comptes (notes)</button>
+            <button class="btn sm" id="btnPdfStmts">📊 États (Bilan / Résultat)</button>
+          </div>
+          <div class="hint"><b>⚡ Import automatique</b> : détecte la société, le matricule fiscal, la période et les colonnes (2026 / 2025), puis importe les <b>comptes détaillés des notes</b> — ou à défaut les <b>rubriques des états</b>. <b>📇</b> et <b>📊</b> permettent de choisir la source (ne pas mélanger les deux : double comptage).</div>
+
+          <div class="hint" style="margin-top:12px">Affectation ligne par ligne (optionnelle) :</div>
           <div class="pdflines" id="pdfLines"><div class="pdline"><span class="hint" style="margin:4px">Aucune ligne extraite.</span></div></div>
           <div class="row">
             <button class="btn sm primary" id="btnPdfApply">✅ Appliquer les affectations</button>
             <button class="btn sm" id="btnPdfAll">⬇ Tout → Rapport</button>
           </div>
-          <div class="hint">Saisie manuelle (même format que l'ajout rapide) :</div>
+          <div class="hint">Saisie manuelle (PDF scanné / non extractible) :</div>
           <textarea class="field" id="manualEntry" placeholder="compte libellé N N-1" style="min-height:56px;font-family:var(--mono);font-size:12px"></textarea>
           <div class="row"><button class="btn sm" id="btnManualAdd">➕ Ajouter</button></div>
         </div>
@@ -236,6 +274,11 @@
         <summary>7. Métadonnées du rapport</summary>
         <div class="body">
           <div class="row"><label>Société</label><input class="field" id="mSociete" placeholder="Raison sociale"></div>
+          <div class="grid2">
+            <div class="row"><label>Matricule</label><input class="field" id="mMf" placeholder="MF"></div>
+            <div class="row"><label>Clôture</label><input class="field" id="mCloture" placeholder="31/12/2026"></div>
+          </div>
+          <div class="row"><label>Adresse</label><input class="field" id="mAdresse" placeholder="Adresse (facultatif)"></div>
           <div class="grid2">
             <div class="row"><label>Période</label><input class="field" id="mPeriode" placeholder="Exercice 2025"></div>
             <div class="row"><label>Devise</label><input class="field" id="mDevise" placeholder="MAD / EUR / USD"></div>
@@ -248,6 +291,38 @@
           <textarea class="field" id="mPresentation"></textarea>
           <div class="hint">Notes &amp; rapport :</div>
           <textarea class="field" id="mNotes" style="min-height:90px"></textarea>
+        </div>
+      </details>
+
+      <details open>
+        <summary>8. Onglets du rapport</summary>
+        <div class="body">
+          <div class="tablist" id="tabList"></div>
+          <div class="row">
+            <button class="btn sm" id="btnAddTab">➕ Nouvel onglet</button>
+            <button class="btn sm" id="btnResetTabs">↺ Réinitialiser</button>
+          </div>
+          <div class="hint">Ajoutez / supprimez / réordonnez les onglets (↑ ↓), masquez-les (œil) et renommez les personnalisés. Les onglets masqués n'apparaissent ni à l'écran ni à l'impression.</div>
+          <div id="newTabForm" style="display:none;margin-top:8px">
+            <div class="row"><label>Titre</label><input class="field" id="newTabTitle" placeholder="Ex. : Annexe 1 — Analyse"></div>
+            <div class="hint">Contenu :</div>
+            <textarea class="field" id="newTabBody" placeholder="Texte de l'onglet (une ligne = un paragraphe)"></textarea>
+            <div class="row">
+              <button class="btn sm primary" id="btnConfirmTab">✔ Créer l'onglet</button>
+              <button class="btn sm" id="btnCancelTab">Annuler</button>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <details>
+        <summary>9. Images &amp; pièces jointes</summary>
+        <div class="body">
+          <label class="btn sm filelabel" style="width:100%;justify-content:center">🖼 Ajouter une image (logo, signature, scan…)
+            <input type="file" id="fileImage" accept="image/*" multiple>
+          </label>
+          <div class="hint">L'image est <b>intégrée telle quelle</b> (data-URI) dans le HTML final : rien ne casse, rien ne se perd, et elle s'imprime avec le rapport. Choisissez l'onglet qui l'accueille.</div>
+          <div class="imglist" id="imgList"></div>
         </div>
       </details>
 
@@ -294,17 +369,48 @@ if (window.pdfjsLib) {
     "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 }
 
-/* ---------- état ---------- */
-const DEFAULT_RULES = [
-  {section:"ACTIF",   label:"Immobilisations",                                 prefixes:"2",               cash:false},
-  {section:"ACTIF",   label:"Stocks et en-cours",                              prefixes:"3",               cash:false},
-  {section:"ACTIF",   label:"Créances clients et comptes rattachés",           prefixes:"41",              cash:false},
-  {section:"ACTIF",   label:"Autres créances et débiteurs divers",             prefixes:"42,46,47,48",     cash:false},
-  {section:"ACTIF",   label:"Trésorerie (banques, caisse, VMP)",               prefixes:"51,52,53,58",     cash:true},
-  {section:"PASSIF",  label:"Capitaux propres et ressources durables",         prefixes:"1",               cash:false},
-  {section:"PASSIF",  label:"Dettes financières, fournisseurs et comptes hors exploitation", prefixes:"40,43,44,45,49", cash:false},
-  {section:"CHARGES", label:"Charges d'exploitation, financières et exceptionnelles", prefixes:"6",           cash:false},
-  {section:"PRODUITS",label:"Produits d'exploitation, financiers et exceptionnels",  prefixes:"7",           cash:false}
+/* ---------- règles d'agrégation (presets) ----------
+   group = sous-titre (affiche un en-tête de groupe + un sous-total automatique)
+   cash  = compte de trésorerie (alimente l'onglet Flux de trésorerie)        */
+const RULE_PRESETS = {
+  tunisie: [
+    {section:"ACTIF",   group:"Actifs non courants", label:"Immobilisations",                        prefixes:"2",          cash:false},
+    {section:"ACTIF",   group:"Actifs courants",     label:"Stocks et en-cours",                    prefixes:"3",          cash:false},
+    {section:"ACTIF",   group:"Actifs courants",     label:"Clients et comptes rattachés",           prefixes:"41",         cash:false},
+    {section:"ACTIF",   group:"Actifs courants",     label:"Autres actifs courants (TVA, État)",     prefixes:"4342,436,437,44,48", cash:false},
+    {section:"ACTIF",   group:"Actifs courants",     label:"Trésorerie (banques, caisse, VMP)",      prefixes:"51,52,53,54,58", cash:true},
+    {section:"PASSIF",  group:"Capitaux propres",    label:"Capital social et réserves",             prefixes:"10,11",     cash:false},
+    {section:"PASSIF",  group:"Capitaux propres",    label:"Résultats reportés",                    prefixes:"12,13",     cash:false},
+    {section:"PASSIF",  group:"Passifs non courants",label:"Emprunts et passifs financiers",         prefixes:"16,17",     cash:false},
+    {section:"PASSIF",  group:"Passifs courants",    label:"Fournisseurs et comptes rattachés",      prefixes:"40",        cash:false},
+    {section:"PASSIF",  group:"Passifs courants",    label:"Autres passifs courants (État, débiteurs)", prefixes:"4343,45,46,47,49", cash:false},
+    {section:"CHARGES", group:"",                    label:"Charges d'exploitation, financières et exceptionnelles", prefixes:"6", cash:false},
+    {section:"PRODUITS",group:"",                    label:"Produits d'exploitation, financiers et exceptionnels",  prefixes:"7", cash:false}
+  ],
+  france: [
+    {section:"ACTIF",   group:"Actifs immobilisés",  label:"Immobilisations",                        prefixes:"2",         cash:false},
+    {section:"ACTIF",   group:"Actifs courants",     label:"Stocks et en-cours",                    prefixes:"3",         cash:false},
+    {section:"ACTIF",   group:"Actifs courants",     label:"Créances clients et comptes rattachés",  prefixes:"41",        cash:false},
+    {section:"ACTIF",   group:"Actifs courants",     label:"Autres créances et débiteurs divers",    prefixes:"42,44,46,47,48", cash:false},
+    {section:"ACTIF",   group:"Actifs courants",     label:"Trésorerie (banques, caisse, VMP)",      prefixes:"51,52,53,58", cash:true},
+    {section:"PASSIF",  group:"Capitaux propres",    label:"Capitaux propres et ressources durables",prefixes:"10,11,12,13,14,15,17,18", cash:false},
+    {section:"PASSIF",  group:"Dettes",              label:"Dettes financières et emprunts",         prefixes:"16",        cash:false},
+    {section:"PASSIF",  group:"Dettes",              label:"Fournisseurs et comptes rattachés",      prefixes:"40",        cash:false},
+    {section:"PASSIF",  group:"Dettes",              label:"Autres comptes courants",                prefixes:"42,43,45,46,47,49", cash:false},
+    {section:"CHARGES", group:"",                    label:"Charges d'exploitation, financières et exceptionnelles", prefixes:"6", cash:false},
+    {section:"PRODUITS",group:"",                    label:"Produits d'exploitation, financiers et exceptionnels",  prefixes:"7", cash:false}
+  ]
+};
+const DEFAULT_RULES = JSON.parse(JSON.stringify(RULE_PRESETS.tunisie));
+
+const DEFAULT_TABS = [
+  {id:"couverture",  label:"Couverture",         kind:"builtin", visible:true},
+  {id:"sommaire",    label:"Sommaire",           kind:"builtin", visible:true},
+  {id:"presentation",label:"Présentation",       kind:"builtin", visible:true},
+  {id:"bilan",       label:"Bilan",              kind:"builtin", visible:true},
+  {id:"resultat",    label:"État de résultat",   kind:"builtin", visible:true},
+  {id:"tresorerie",  label:"Flux de trésorerie", kind:"builtin", visible:true},
+  {id:"notes",       label:"Notes & Rapport",    kind:"builtin", visible:true}
 ];
 
 const state = {
@@ -313,11 +419,15 @@ const state = {
   sheet:0,
   headerRow:0,
   mapping:{compte:-1, libelle:-1, n:-1, n1:-1},
-  records:[],          // {compte, libelle, n, n1}
+  records:[],          // {compte, libelle, n, n1, section?, group?, label?} (section/group/label = rubrique forcée, import PDF états)
   rules: JSON.parse(JSON.stringify(DEFAULT_RULES)),
-  pdf:{lines:[], applied:false},   // lines: {text, target}
+  rulePreset:"tunisie",
+  tabs: JSON.parse(JSON.stringify(DEFAULT_TABS)),   // onglets du rapport (ajout / suppression / réordonner / masquer)
+  images: [],                                       // {id, name, caption, tab, data} — images embarquées (data-URI)
+  pdf:{lines:[], applied:false, source:""},   // lines: {text, target}
   meta:{
-    societe:"", periode:"Exercice", devise:"",
+    societe:"", mf:"", adresse:"", cloture:"",
+    periode:"Exercice", devise:"",
     labN:"N", labN1:"N-1",
     presentation:"Le présent rapport a été établi à partir des états financiers fournis. Les montants sont exprimés en unités monétaires courantes et comparés à l'exercice précédent.",
     notes:""
@@ -330,8 +440,23 @@ const state = {
 /* ---------- utilitaires ---------- */
 const $ = id => document.getElementById(id);
 const esc = v => String(v==null?"":v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const nf = new Intl.NumberFormat("fr-FR",{minimumFractionDigits:2, maximumFractionDigits:2});
-const fmt = v => nf.format(Number.isFinite(v)?v:0);
+const nfCache = Object.create(null);
+const nfFor = d => nfCache[d] || (nfCache[d] = new Intl.NumberFormat("fr-FR",{minimumFractionDigits:d, maximumFractionDigits:d}));
+let FMT_DEC = 2;                       // décimales affichées (2 pour l'EUR, 3 pour les millimes…)
+const fmt = v => nfFor(FMT_DEC).format(Number.isFinite(v) ? (Object.is(v,-0) ? 0 : v) : 0);
+
+/* le nombre de décimales doit suivre les données : sinon un total affiché
+   à 2 décimales peut différer d'une unité de la somme des lignes */
+function computeDecimals(){
+  let d = 2;
+  const scan = v=>{
+    if (typeof v !== "number" || !Number.isFinite(v)) return;
+    const s = String(Math.abs(v)), i = s.indexOf(".");
+    if (i >= 0) d = Math.max(d, Math.min(3, s.length - i - 1));
+  };
+  state.records.forEach(r=>{ scan(r.n); scan(r.n1); });
+  return d;
+}
 
 function parseNum(v){
   if (v===null || v===undefined) return 0;
@@ -560,16 +685,19 @@ async function extractPdf(file){
         if (!s) return;
         const y = it.transform[5];
         const key = Math.round(y/3);
-        (buckets[key] = buckets[key] || []).push({x:it.transform[4], s});
+        (buckets[key] = buckets[key] || []).push({x:it.transform[4], s, w:(it.width||0)});
       });
       Object.keys(buckets).sort((a,b)=>b-a).forEach(k=>{
-        const txt = buckets[k].sort((a,b)=>a.x-b.x).map(o=>o.s).join(" ").replace(/\s+/g," ").trim();
-        if (txt) lines.push({text:txt, target:"ignore"});
+        const items = buckets[k].sort((a,b)=>a.x-b.x)
+          .map(o=>[o.s, +o.x.toFixed(2), +o.w.toFixed(2)]);
+        const txt = items.map(i=>i[0]).join(" ").replace(/\s+/g," ").trim();
+        if (txt) lines.push({text:txt, target:"ignore", items});
       });
       lines.push({text:"— fin page " + p + " —", target:"ignore", sep:true});
     }
     state.fileName = state.fileName || file.name;
     state.pdf.lines = lines.filter(l=>!l.sep);
+    computePdfStructure();
     renderPdfLines();
     $("pdfStat").textContent = state.pdf.lines.length + " lignes";
     if (!state.pdf.lines.length){
@@ -585,6 +713,282 @@ async function extractPdf(file){
     $("pdfStat").textContent = "erreur";
     toast("Échec d'extraction PDF : " + e.message, "err");
   }
+}
+
+/* ---------- analyse fine des lignes de PDF ---------- */
+/* Montants : "17 721,575" | "(26 960,872)" | "0,000" | "366,953" ... */
+const AMOUNT_RE = /\((?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:,\d+)?\)|(?:-)?(?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:,\d+)?/g;
+
+function extractAmounts(text){
+  const out = []; let m;
+  AMOUNT_RE.lastIndex = 0;
+  while ((m = AMOUNT_RE.exec(text)) !== null){
+    out.push({raw:m[0], v:parseNum(m[0]), start:m.index, end:m.index + m[0].length});
+  }
+  return out;
+}
+
+/* Sépare la réf. de note ("… reportés 13 (26 960,872) …") et la colonne "Variation" */
+function pickValues(amts){
+  let a = amts.slice();
+  if (a.length >= 3 && /^\d{1,2}$/.test(a[0].raw.trim())) a = a.slice(1);   // note N°
+  if (a.length > 2) a = a.slice(0, 2);                                      // colonne Variation
+  return a;
+}
+
+/* ---------- structure des colonnes (détectée par position X) ----------
+   Un PDF tabulaire aligne ses colonnes : la réf. de note, le montant N et le
+   montant N-1 tombent toujours sur la même coordonnée (bord droit). On "vote"
+   sur ces coordonnées pour retrouver les colonnes, ce qui est bien plus fiable
+   que d'essayer de deviner la structure à partir du texte seul.            */
+const CELL_NUM_RE = /^[-(]?\d[\d\u00a0 ]*(?:[.,]\d+)?\)?$/;
+
+function computePdfStructure(){
+  const voteNote = Object.create(null);
+  let width = 0;
+  state.pdf.lines.forEach(l=>{
+    (l.items||[]).forEach(it=>{
+      const txt = String(it[0]||"").trim();
+      if (!txt || typeof it[1] !== "number") return;
+      const right = it[1] + (it[2]||0);
+      if (right > width) width = right;
+      if (txt.length <= 3 && /^\d{1,2}$/.test(txt)){
+        const k = Math.round(right / 4) * 4;
+        voteNote[k] = (voteNote[k]||0) + 1;
+      }
+    });
+  });
+  const noteCols = Object.keys(voteNote)
+    .map(p=>({p:+p, c:voteNote[p]}))
+    .filter(o=>o.c >= 3)
+    .sort((a,b)=>b.c - a.c);
+
+  state.pdf.structure = {
+    width: width || 595,
+    noteRight: noteCols.length ? noteCols[0].p : null
+  };
+  return state.pdf.structure;
+}
+
+/* Montants d'une ligne : cellules de la zone chiffrée (à droite), repli texte.
+   Une ligne compte 2 colonnes (N, N-1) — parfois 3 (avec une "Variation") :
+   on prend les deux valeurs les plus à gauche de la zone chiffrée.          */
+function pdfCellValues(l){
+  const st = state.pdf.structure || {};
+  const width = st.width || 595;
+  const limit = width * 0.42;                       // gauche de la zone chiffrée
+  const cands = (l.items||[])
+    .filter(it => typeof it[1] === "number" && it[1] >= limit &&
+                  String(it[0]||"").trim().length > 3 && CELL_NUM_RE.test(String(it[0]||"").trim()))
+    .sort((a,b)=>a[1] - b[1]);
+  if (!cands.length) return {n:null, n1:null};
+  const v = i => parseNum(String(cands[i][0]).trim());
+  return {n:cands[0] ? v(0) : null, n1:cands[1] ? v(1) : null};
+}
+
+/* Libellé d'une ligne, lu par position (la colonne de note et les montants
+   sont exclus) ; repli sur le découpage texte si le PDF n'a pas de positions. */
+function pdfLineLabel(l, skipCompte){
+  const st = state.pdf.structure || {};
+  const items = l.items || [];
+  const limit = st.noteRight != null ? st.noteRight - 12
+              : (st.width ? st.width * 0.40 : Infinity);
+  const keep = items.filter(it =>
+    typeof it[1] === "number" && String(it[0]||"").trim() && (it[1] + (it[2]||0)) <= limit);
+  let arr = keep;
+  if (skipCompte && keep.length && /^\d{6,12}$/.test(String(keep[0][0]).trim())) arr = keep.slice(1);
+  let s = arr.map(i => i[0]).join(" ").replace(/\s+/g, " ").trim();
+  if (s && st.noteRight == null) s = s.replace(/\s+\d{1,2}$/, "").trim();   // réf. de note
+  return s;
+}
+
+/* Montants d'une ligne : cellules alignées d'abord, texte en repli */
+function pdfValues(l, textForFallback){
+  const cell = pdfCellValues(l);
+  if (cell.n !== null || cell.n1 !== null) return {n:cell.n || 0, n1:cell.n1 || 0, amts:[]};
+  const amts = extractAmounts(textForFallback != null ? textForFallback : l.text);
+  if (!amts.length) return null;
+  const pv = pickValues(amts);
+  return {n:pv[0] ? pv[0].v : 0, n1:pv[1] ? pv[1].v : 0, amts};
+}
+
+const GROUP_HEADERS = [
+  "actifs non courants","actifs immobilisés","actifs immobilises","actifs courants",
+  "capitaux propres","passifs","passifs non courants","passifs courants",
+  "produits d'exploitation","charges d'exploitation"
+];
+const titleCase = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+function isGroupHeader(t){
+  const k = t.toLowerCase().replace(/\s+/g," ").trim();
+  return GROUP_HEADERS.indexOf(k) >= 0;
+}
+
+/* Lignes bruit : en-têtes, pieds de page, titres de documents, totaux */
+function isNoiseLine(t){
+  const s = String(t||"").trim();
+  if (!s) return true;
+  return [
+    /^page\s*\d+$/i, /^—\s*fin page/, /^societe\s/i, /^matricule fiscal/i, /^mf\s*:/i,
+    /^\d{6,10}[A-Z]{2,6}\d{1,4}$/i,
+    /^\d+\s+(lotissement|rue|avenue|av\.|bp\b|immeuble)/i,
+    /^etats financiers de$/i, /^l'exercice clos le/i, /^\d{1,2}\s+[a-zéèêàûù]+\s+20\d\d$/i,
+    /^bilan$/i, /^etat de r[ée]sultat$/i, /^etat des flux de tr[ée]sorerie$/i,
+    /^notes aux [ée]tats financiers$/i, /^\(mod[èe]le autoris[ée]\)$/i, /^\(exprim[ée] en .*\)$/i,
+    /^exercice (non )?cl[ôo]tur[ée]$/i, /^designation(\s+notes)?$/i, /^actifs?(\s+notes)?$/i,
+    /^capitaux propres et passifs(\s+notes)?$/i, /^compte\s+libell[ée]/i,
+    /^note n[°o]/i, /^n[°o]\s*\d+\s*:/i, /^notes?$/i,
+    /^(total|totaux|sous[- ]?total)/i,
+    /^\(en \+ ou en -\)$/i, /^20\d\d(\s+20\d\d)?$/, /^exercice\s*20\d\d$/i
+  ].some(re => re.test(s));
+}
+
+/* ---------- métadonnées détectées automatiquement ---------- */
+function pdfDetectMeta(){
+  if (!state.pdf.structure) computePdfStructure();
+  const texts = state.pdf.lines.map(l=>l.text);
+  const m = state.meta;
+  /* on remplace les valeurs de l'exemple, jamais celles saisies par l'utilisateur */
+  const free = v => !v || v === "Société Exemple S.A.R.L." || v === "MAD";
+  for (let i=0;i<texts.length;i++){
+    const t = texts[i].trim();
+    let x;
+    if (free(m.societe)){
+      if (/^soci[eé]te\s+\S/i.test(t) && !/matricule|capital|g[ée]rant/i.test(t)){
+        m.societe = t.replace(/^soci[eé]te\s*/i,"SOCIÉTÉ ").replace(/\s+/g," ").trim();
+      } else if (/^soci[eé]te$/i.test(t) && texts[i+1] && texts[i+1].trim().length > 2){
+        m.societe = "SOCIÉTÉ " + texts[i+1].trim().replace(/\s+/g," ");
+      }
+    }
+    if (!m.mf && (x = t.match(/matricule fiscal\s*:?\s*([A-Z0-9]+)/i))) m.mf = x[1];
+    if (!m.mf && /^\d{6,10}[A-Z]{2,6}\d{1,4}$/i.test(t)) m.mf = t;
+    if (!m.adresse && /(lotissement|rue |avenue|immeuble|bp\s?\d|tunis|sfax|sousse|nabeul)/i.test(t) && !/matricule/i.test(t)) m.adresse = t;
+    if (!m.cloture && (x = t.match(/l'exercice clos le\s*(.*)$/i))){
+      m.cloture = x[1].trim();
+      // souvent coupé : "L'EXERCICE CLOS LE 31" + "DÉCEMBRE 2026"
+      if (/^\d{1,2}$/.test(m.cloture) && texts[i+1] && /^(janv|f[ée]vr|mars|avr|mai|juin|juil|ao[ûu]|sept|oct|nov|d[ée]c)/i.test(texts[i+1].trim())){
+        m.cloture = m.cloture + " " + texts[i+1].trim();
+      }
+    }
+    if (!m.cloture && (x = t.match(/^\d{1,2}\s+[a-zéèêàûù]+\s+20\d\d$/i)) && i>0 && /clos|cl[ôo]tur/i.test(texts[i-1]||"")) m.cloture = t;
+    if (free(m.devise) && (x = t.match(/\(exprim[ée] en\s+([^)]+)\)/i))) m.devise = x[1].trim();
+  }
+  // millésimes des colonnes : "2026 2025"
+  for (const t of texts){
+    const x = t.trim().match(/^(20\d\d)\s+(20\d\d)$/);
+    if (x){ m.labN = x[1]; m.labN1 = x[2]; m.periode = "Exercice " + x[1]; break; }
+  }
+  if (m.labN === "N"){
+    for (const t of texts){
+      const x = t.match(/\b(20\d\d)\b/g);
+      if (x && x.length){ m.labN = x[0]; m.labN1 = String(+x[0] - 1); m.periode = "Exercice " + x[0]; break; }
+    }
+  }
+  renderMeta();
+}
+
+/* ---------- import auto : comptes (notes détaillées) ---------- */
+function pdfImportAccounts(){
+  const seen = new Set(state.records.filter(r=>r.compte && !r.forced).map(r=>accountCore(r.compte)));
+  let added=0, skipped=0, candidate="";
+  state.pdf.lines.forEach(l=>{
+    const t = String(l.text||"").trim();
+    if (isNoiseLine(t)){ candidate = ""; return; }
+    const cm = t.match(/^(\d{6,12})\b\s*(.*)$/);
+    if (!cm){
+      // éventuelle ligne de libellé coupé sur 2 lignes
+      if (!pdfValues(l, t) && t.length > 3) candidate = t;
+      return;
+    }
+    const compte = cm[1];
+    const rest = cm[2];
+    const vals = pdfValues(l, rest);
+    if (!vals){ skipped++; return; }
+    let label = pdfLineLabel(l, true);
+    if (!label && vals.amts.length) label = rest.slice(0, vals.amts[0].start).trim();
+    label = (label || candidate || rest.trim() || "(sans libellé)").replace(/\s+/g, " ");
+    candidate = "";
+    const key = accountCore(compte);
+    if (seen.has(key)){ skipped++; return; }
+    seen.add(key);
+    state.records.push({compte, libelle:label, n:vals.n, n1:vals.n1});
+    added++;
+  });
+  return {added, skipped};
+}
+
+/* ---------- import auto : états (Bilan / Résultat) ---------- */
+function pdfImportStatements(){
+  let added=0, skipped=0, stmt="", section="ACTIF", group="";
+  state.pdf.lines.forEach(l=>{
+    const t = String(l.text||"").trim();
+    if (!t) return;
+    const low = t.toLowerCase();
+    if (/^bilan$/i.test(t)){ stmt="BILAN"; section="ACTIF"; group=""; return; }
+    if (/^capitaux propres et passifs/i.test(t)){ section="PASSIF"; group="Capitaux propres"; return; }
+    if (/^(état|etat)\s+de\s+r[ée]sultat/i.test(t)){ stmt="ER"; section=""; group=""; return; }
+    if (/^(état|etat)\s+des\s+flux/i.test(t) || /^flux de trésorerie/i.test(t)){ stmt="FLUX"; return; }
+    if (/^(état|etat)\s+des\s+variations/i.test(t)){ stmt=""; section=""; return; }
+    if (/^note n[°o]|^notes aux/i.test(t)){ stmt=""; section=""; group=""; return; }   // on quitte les états
+    if (/^\d{6,12}\b/.test(t)) return;                                                // ligne de compte (notes) : ne pas mélanger
+    if (/^produits d'exploitation/i.test(t)){ section="PRODUITS"; group=""; return; }
+    if (/^charges d'exploitation/i.test(t)){ section="CHARGES"; group=""; return; }
+    if (stmt === "FLUX") return;
+    if (isGroupHeader(t)){ group = titleCase(t); return; }
+    if (isNoiseLine(t)) return;
+    if (!stmt) return;
+
+    const vals = pdfValues(l, t);
+    if (!vals) return;                                 // ligne de continuation
+    let n = vals.n, n1 = vals.n1;
+    let label = pdfLineLabel(l);
+    if (!label){
+      const amts = extractAmounts(t);
+      if (amts.length) label = t.slice(0, amts[0].start).trim();
+    }
+    if (!label || label.length < 3){ skipped++; return; }
+    if (/^total/i.test(label)){ skipped++; return; }
+    if (/^moins\s*:/i.test(label)){ n = -Math.abs(n); n1 = -Math.abs(n1); }   // "Moins : amortissements"
+    if (n === 0 && n1 === 0){ skipped++; return; }                            // ligne vide du modèle
+    // sous-total déjà recalculé par l'application (sauf les résultats reportés = vraie rubrique)
+    if (/^r[ée]sultat/i.test(label) && !/(report|exercices ant[ée]rieurs)/i.test(label)){ skipped++; return; }
+    if (!section) { skipped++; return; }
+
+    const clean = label.replace(/\s+/g," ").replace(/\s*\d{1,2}$/,"").trim() || label;
+    const dup = state.records.some(r=>r.forced && r.section===section && r.label===clean);
+    if (dup){ skipped++; return; }
+    state.records.push({compte:"", libelle:clean, n, n1, forced:true, section, group});
+    added++;
+  });
+  return {added, skipped};
+}
+
+/* ---------- import en un clic ---------- */
+function pdfAutoImport(){
+  if (!state.pdf.lines.length){ toast("Aucun PDF chargé. Importez d'abord un fichier PDF.","err"); return; }
+  pdfDetectMeta();
+  const before = state.records.length;
+  const acc = pdfImportAccounts();
+  let msg = "";
+  if (acc.added > 0){
+    msg = acc.added + " compte(s) importé(s) depuis les notes";
+  } else {
+    const st = pdfImportStatements();
+    msg = st.added + " rubrique(s) importée(s) depuis les états (Bilan / Résultat)";
+    if (!st.added) toast("Aucune ligne exploitable détectée (PDF scanné ?). Utilisez la saisie manuelle.","err");
+  }
+  if (state.records.length !== before){
+    renderRecords(); regenerate();
+    if (hasForcedAndAccount()) toast("⚠ Comptes ET rubriques importés : risque de double comptage (supprimez l'un des deux).","err");
+    else toast(msg, "ok");
+    status("Import PDF automatique : " + msg, "ok");
+  }
+}
+
+function hasForcedAndAccount(){
+  let a=false,b=false;
+  state.records.forEach(r=>{ if (r.forced) a=true; else if (r.compte && r.compte!=="—") b=true; });
+  return a && b;
 }
 
 function renderPdfLines(){
@@ -693,9 +1097,9 @@ function renderRecords(){
     tb.innerHTML = `<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:14px">Aucune donnée. Importez un fichier ou chargez l'exemple.</td></tr>`;
   } else {
     tb.innerHTML = state.records.map((r,i)=>`
-      <tr>
-        <td><input data-i="${i}" data-f="compte" value="${esc(r.compte)}"></td>
-        <td><input data-i="${i}" data-f="libelle" value="${esc(r.libelle)}"></td>
+      <tr${r.forced?' style="background:rgba(46,204,143,.06)"':""}>
+        <td><input data-i="${i}" data-f="compte" value="${esc(r.compte)}" ${r.forced?'placeholder="état" title="Rubrique importée depuis un état PDF (sans numéro de compte)"':""}></td>
+        <td><input data-i="${i}" data-f="libelle" value="${esc(r.libelle)}" ${r.forced?'title="Rubrique d\'état — section : '+esc(r.section||"")+'"':""}></td>
         <td class="num"><input data-i="${i}" data-f="n" value="${esc(r.n)}"></td>
         <td class="num"><input data-i="${i}" data-f="n1" value="${esc(r.n1)}"></td>
         <td><button class="xbtn" data-del="${i}" title="Supprimer">✕</button></td>
@@ -730,6 +1134,7 @@ function renderRules(){
   tb.innerHTML = state.rules.map((r,i)=>`
     <tr>
       <td><select data-i="${i}" data-f="section">${sections.map(s=>`<option ${s===r.section?"selected":""}>${s}</option>`).join("")}</select></td>
+      <td><input data-i="${i}" data-f="group" value="${esc(r.group||"")}" title="Sous-titre (facultatif) : ex. « Actifs courants » — crée un en-tête + un sous-total"></td>
       <td><input data-i="${i}" data-f="label" value="${esc(r.label)}"></td>
       <td><input data-i="${i}" data-f="prefixes" value="${esc(r.prefixes)}" title="Préfixes séparés par des virgules (ex : 41,42)"></td>
       <td style="text-align:center"><input type="checkbox" data-i="${i}" data-f="cash" ${r.cash?"checked":""} title="Compte de trésorerie (flux)"></td>
@@ -739,6 +1144,7 @@ function renderRules(){
     el.addEventListener("input", ()=>{
       const i = +el.dataset.i, f = el.dataset.f;
       state.rules[i][f] = f==="cash" ? el.checked : el.value;
+      if (state.rulePreset !== "custom"){ state.rulePreset = "custom"; $("rulePreset").value = "custom"; }
       scheduleRegen();
     });
     if (el.type==="checkbox") el.addEventListener("change", ()=>{
@@ -746,8 +1152,21 @@ function renderRules(){
     });
   });
   tb.querySelectorAll("[data-rule-del]").forEach(b=>{
-    b.addEventListener("click", ()=>{ state.rules.splice(+b.dataset.ruleDel,1); renderRules(); regenerate(); save(); });
+    b.addEventListener("click", ()=>{
+      state.rules.splice(+b.dataset.ruleDel,1);
+      state.rulePreset = "custom"; $("rulePreset").value = "custom";
+      renderRules(); regenerate(); save();
+    });
   });
+}
+
+function applyRulePreset(name){
+  if (!RULE_PRESETS[name]) return;
+  state.rules = JSON.parse(JSON.stringify(RULE_PRESETS[name]));
+  state.rulePreset = name;
+  $("rulePreset").value = name;
+  renderRules(); regenerate(); save();
+  toast("Plan comptable appliqué : " + (name === "tunisie" ? "Tunisie" : "France") + ".", "ok");
 }
 
 function prefixesOf(rule){
@@ -765,63 +1184,270 @@ function matchRule(core, rules){
 }
 
 function buildAggregates(){
-  const buckets = new Map();     // section|label -> {n,n1,cash}
+  FMT_DEC = computeDecimals();
+  const buckets = new Map();     // section||group||label -> {n,n1,cash}
   const unclassified = {n:0, n1:0, count:0};
   const perSection = {ACTIF:{n:0,n1:0}, PASSIF:{n:0,n1:0}, CHARGES:{n:0,n1:0}, PRODUITS:{n:0,n1:0}};
+  const order = ["ACTIF","PASSIF","CHARGES","PRODUITS"];
+  const touched = new Set();
+
+  const r4 = x => Number(x.toFixed(4));          // évite les 0,0000000001 de virgule flottante
+
+  const push = (section, group, label, n, n1, cash) => {
+    const key = section + "||" + (group||"") + "||" + label;
+    if (!buckets.has(key)) buckets.set(key, {section, group:group||"", label, n:0, n1:0, cash:!!cash});
+    const b = buckets.get(key);
+    b.n = r4(b.n + n); b.n1 = r4(b.n1 + n1);
+    if (cash) b.cash = true;
+    perSection[section].n = r4(perSection[section].n + n);
+    perSection[section].n1 = r4(perSection[section].n1 + n1);
+    touched.add(section + "||" + label);
+  };
 
   state.records.forEach(r=>{
+    if (r.forced){                                   // rubrique importée depuis un état (PDF/Excel)
+      if (perSection[r.section] === undefined) return;
+      push(r.section, r.group, r.label || r.libelle || "(sans libellé)", r.n, r.n1, false);
+      return;
+    }
     const core = accountCore(r.compte);
     const rule = matchRule(core, state.rules);
     if (!rule){
-      unclassified.n += r.n; unclassified.n1 += r.n1; unclassified.count++;
+      unclassified.n = Number((unclassified.n + r.n).toFixed(4));
+      unclassified.n1 = Number((unclassified.n1 + r.n1).toFixed(4));
+      unclassified.count++;
       return;
     }
-    const key = rule.section + "||" + rule.label;
-    if (!buckets.has(key)) buckets.set(key, {section:rule.section, label:rule.label, n:0, n1:0, cash:!!rule.cash});
-    const b = buckets.get(key);
-    b.n += r.n; b.n1 += r.n1;
-    perSection[rule.section].n += r.n;
-    perSection[rule.section].n1 += r.n1;
+    push(rule.section, rule.group, rule.label, r.n, r.n1, rule.cash);
   });
 
-  const order = ["ACTIF","PASSIF","CHARGES","PRODUITS"];
+  /* ordre = ordre des règles, puis des rubriques forcées à l'import */
   const list = {};
   order.forEach(s=>{
-    list[s] = [...buckets.values()].filter(b=>b.section===s)
-      .sort((a,b)=> (prefixesOf(state.rules.find(r=>r.label===a.label)||{prefixes:""}).join(",")) .localeCompare(prefixesOf(state.rules.find(r=>r.label===b.label)||{prefixes:""}).join(",")));
+    const rows = [];
+    state.rules.forEach(ru=>{
+      if (ru.section !== s) return;
+      const b = buckets.get(s + "||" + (ru.group||"") + "||" + ru.label);
+      if (b) rows.push(b);
+    });
+    state.records.forEach((r,i)=>{
+      if (!r.forced || r.section !== s) return;
+      const b = buckets.get(s + "||" + (r.group||"") + "||" + (r.label || r.libelle || ""));
+      if (b && rows.indexOf(b) < 0) rows.push(b);
+    });
+    list[s] = rows;
   });
 
+  /* sous-titres (groupes) + sous-totaux automatiques */
+  const blocks = {};
+  order.forEach(s=>{
+    const out = [];
+    list[s].forEach(r=>{
+      const g = r.group || "";
+      let blk = out.find(b=>b.group===g);
+      if (!blk){ blk = {group:g, rows:[]}; out.push(blk); }
+      blk.rows.push(r);
+    });
+    blocks[s] = out;
+  });
+
+  const cashRows = [...buckets.values()].filter(b=>b.cash);
+
   const resultat = {
-    n: perSection.PRODUITS.n - perSection.CHARGES.n,
-    n1: perSection.PRODUITS.n1 - perSection.CHARGES.n1
+    n: Number((perSection.PRODUITS.n - perSection.CHARGES.n).toFixed(4)),
+    n1: Number((perSection.PRODUITS.n1 - perSection.CHARGES.n1).toFixed(4))
   };
-  const ecart1 = perSection.ACTIF.n - perSection.PASSIF.n;
-  const ecart2 = perSection.ACTIF.n - (perSection.PASSIF.n + resultat.n);
+  const ecart1 = Number((perSection.ACTIF.n - perSection.PASSIF.n).toFixed(4));
+  const ecart2 = Number((perSection.ACTIF.n - (perSection.PASSIF.n + resultat.n)).toFixed(4));
   const ok1 = Math.abs(ecart1) < 0.01;
   const ok2 = Math.abs(ecart2) < 0.01;
 
-  return {buckets, list, perSection, resultat, unclassified, ecart1, ecart2, ok1, ok2, ok: ok1 || ok2};
+  return {buckets, list, blocks, cashRows, perSection, resultat, unclassified,
+          ecart1, ecart2, ok1, ok2, ok: ok1 || ok2};
 }
 
 /* ============================================================
    5. GÉNÉRATION DU RAPPORT (single-file HTML)
    ============================================================ */
-function reportTable(rows, labN, labN1, opts){
-  opts = opts || {};
-  if (!rows.length){
-    return `<tr><td class="muted" colspan="3">Aucune rubrique pour cette section.</td></tr>`;
-  }
-  const body = rows.map(r=>`
-    <tr>
-      <th scope="row">${esc(r.label)}</th>
-      <td class="num">${fmt(r.n)}</td>
-      <td class="num">${fmt(r.n1)}</td>
-    </tr>`).join("");
+function reportBlocks(blocks, labN, labN1){
+  const empty = `<tr><td class="muted" colspan="3">Aucune rubrique pour cette section.</td></tr>`;
+  if (!blocks || !blocks.length) return `<tbody>${empty}</tbody>`;
+  const body = blocks.map(blk=>{
+    const rows = blk.rows.map(r=>`
+      <tr>
+        <th scope="row">${esc(r.label)}</th>
+        <td class="num">${fmt(r.n)}</td>
+        <td class="num">${fmt(r.n1)}</td>
+      </tr>`).join("");
+    if (!blk.group) return rows;
+    const gN  = Number(blk.rows.reduce((a,r)=>a+r.n,0).toFixed(4));
+    const gN1 = Number(blk.rows.reduce((a,r)=>a+r.n1,0).toFixed(4));
+    return `
+      <tr class="grp"><th colspan="3">${esc(blk.group)}</th></tr>
+      ${rows}
+      <tr class="total"><th scope="row">Total ${esc(blk.group)}</th><td class="num">${fmt(gN)}</td><td class="num">${fmt(gN1)}</td></tr>`;
+  }).join("");
   return `
     <thead>
       <tr><th>Rubrique</th><th class="num">${esc(labN)}</th><th class="num">${esc(labN1)}</th></tr>
     </thead>
     <tbody>${body}</tbody>`;
+}
+
+function reportFlatTable(head, rows, labN, labN1){
+  if (!rows.length) return `<tbody><tr><td colspan="3" class="muted">Aucune rubrique.</td></tr></tbody>`;
+  return `
+    <thead><tr><th>${esc(head)}</th><th class="num">${esc(labN)}</th><th class="num">${esc(labN1)}</th></tr></thead>
+    <tbody>${rows.map(r=>`<tr><th scope="row">${esc(r.label)}</th><td class="num">${fmt(r.n)}</td><td class="num">${fmt(r.n1)}</td></tr>`).join("")}</tbody>`;
+}
+
+/* ---------- contenu d'un onglet (builtin) ---------- */
+function builtinPanel(id, c){
+  const m = c.m, agg = c.agg, labN = c.labN, labN1 = c.labN1;
+
+  if (id === "couverture"){
+    return `
+    <div class="cover">
+      <div class="org">États financiers</div>
+      <h1>${esc(m.societe || "Rapport financier")}</h1>
+      <div class="sub">${esc(m.periode || "")}</div>
+      ${m.adresse ? `<p class="muted">${esc(m.adresse)}</p>` : ""}
+      ${m.mf ? `<p class="muted">Matricule fiscal : ${esc(m.mf)}</p>` : ""}
+      ${m.cloture ? `<p class="muted">Exercice clos le ${esc(m.cloture)}</p>` : ""}
+      <p class="muted">Bilan, état de résultat et flux de trésorerie — document autonome généré automatiquement.</p>
+      <div class="meta">
+        <div><span>Période</span><b>${esc(m.periode || "—")}</b></div>
+        <div><span>Comparatif</span><b>${esc(labN)} vs ${esc(labN1)}</b></div>
+        <div><span>Devise</span><b>${esc(m.devise || "—")}</b></div>
+        <div><span>Lignes de données</span><b>${state.records.length}</b></div>
+        <div><span>Rubriques</span><b>${state.rules.length}</b></div>
+        <div><span>Équilibre</span><b>${agg.ok ? "OK" : "À vérifier"}</b></div>
+      </div>
+      <button class="printbtn" onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button>
+    </div>
+    ${c.balanceLine}`;
+  }
+
+  if (id === "sommaire"){
+    return `
+    <h2>Sommaire</h2>
+    <ol class="toc">${c.sommaire}</ol>
+    <p class="muted">Document composé de ${state.records.length} ligne(s) de données agrégées en ${state.rules.length} rubrique(s).</p>`;
+  }
+
+  if (id === "presentation"){
+    return `
+    <h2>Présentation</h2>
+    <p>${esc(m.presentation || "").replace(/\n/g,"<br>") || "<span class='muted'>Aucune présentation.</span>"}</p>
+    <div class="cards">
+      <div class="card"><span>Total Actif</span><b>${fmt(agg.perSection.ACTIF.n)}</b><i>${esc(labN1)} : ${fmt(agg.perSection.ACTIF.n1)}</i></div>
+      <div class="card"><span>Total Passif</span><b>${fmt(agg.perSection.PASSIF.n)}</b><i>${esc(labN1)} : ${fmt(agg.perSection.PASSIF.n1)}</i></div>
+      <div class="card"><span>Résultat de l'exercice</span><b>${fmt(agg.resultat.n)}</b><i>${esc(labN1)} : ${fmt(agg.resultat.n1)}</i></div>
+      <div class="card"><span>Produits</span><b>${fmt(agg.perSection.PRODUITS.n)}</b><i>${esc(labN1)} : ${fmt(agg.perSection.PRODUITS.n1)}</i></div>
+      <div class="card"><span>Charges</span><b>${fmt(agg.perSection.CHARGES.n)}</b><i>${esc(labN1)} : ${fmt(agg.perSection.CHARGES.n1)}</i></div>
+      <div class="card"><span>Trésorerie nette</span><b>${fmt(c.cashTot.n)}</b><i>${esc(labN1)} : ${fmt(c.cashTot.n1)}</i></div>
+    </div>
+    ${c.balanceLine}`;
+  }
+
+  if (id === "bilan"){
+    return `
+    <h2>Bilan — Actif</h2>
+    <table>
+      ${reportBlocks(agg.blocks.ACTIF, labN, labN1)}
+      <tfoot>
+        <tr class="grand"><th scope="row">TOTAL ACTIF</th><td class="num">${fmt(agg.perSection.ACTIF.n)}</td><td class="num">${fmt(agg.perSection.ACTIF.n1)}</td></tr>
+      </tfoot>
+    </table>
+
+    <h2>Bilan — Passif</h2>
+    <table>
+      ${reportBlocks(agg.blocks.PASSIF, labN, labN1)}
+      <tfoot>
+        <tr class="resultat"><th scope="row">Résultat de l'exercice</th><td class="num">${fmt(agg.resultat.n)}</td><td class="num">${fmt(agg.resultat.n1)}</td></tr>
+        <tr class="grand"><th scope="row">TOTAL PASSIF</th><td class="num">${fmt(agg.perSection.PASSIF.n + agg.resultat.n)}</td><td class="num">${fmt(agg.perSection.PASSIF.n1 + agg.resultat.n1)}</td></tr>
+      </tfoot>
+    </table>
+    ${c.balanceLine}
+    ${c.uncHtml}
+    ${!c.has ? `<p class="warn">Aucune donnée importée : utilisez le panneau latéral pour importer un fichier Excel/CSV ou un PDF.</p>` : ""}`;
+  }
+
+  if (id === "resultat"){
+    return `
+    <h2>État de résultat — Charges</h2>
+    <table>
+      ${reportBlocks(agg.blocks.CHARGES, labN, labN1)}
+      <tfoot><tr class="total"><th scope="row">Total charges</th><td class="num">${fmt(agg.perSection.CHARGES.n)}</td><td class="num">${fmt(agg.perSection.CHARGES.n1)}</td></tr></tfoot>
+    </table>
+
+    <h2>État de résultat — Produits</h2>
+    <table>
+      ${reportBlocks(agg.blocks.PRODUITS, labN, labN1)}
+      <tfoot><tr class="total"><th scope="row">Total produits</th><td class="num">${fmt(agg.perSection.PRODUITS.n)}</td><td class="num">${fmt(agg.perSection.PRODUITS.n1)}</td></tr></tfoot>
+    </table>
+
+    <table>
+      <tbody>
+        <tr class="resultat"><th scope="row">RÉSULTAT DE L'EXERCICE (Produits − Charges)</th><td class="num">${fmt(agg.resultat.n)}</td><td class="num">${fmt(agg.resultat.n1)}</td></tr>
+      </tbody>
+    </table>
+    ${agg.resultat.n > 0
+      ? `<p class="ok">✔ Résultat positif de ${fmt(agg.resultat.n)} ${esc(m.devise||"")}.</p>`
+      : agg.resultat.n < 0
+      ? `<p class="ko">✘ Résultat déficitaire de ${fmt(Math.abs(agg.resultat.n))} ${esc(m.devise||"")}.</p>`
+      : `<p class="muted">Résultat nul de l'exercice : produits = charges.</p>`}`;
+  }
+
+  if (id === "tresorerie"){
+    return `
+    <h2>Flux de trésorerie — variation des comptes de trésorerie</h2>
+    <table>
+      ${reportFlatTable("Comptes de trésorerie", c.cashRows, labN, labN1)}
+      <tfoot>
+        <tr class="grand"><th scope="row">SOLDE DE TRÉSORERIE</th><td class="num">${fmt(c.cashTot.n)}</td><td class="num">${fmt(c.cashTot.n1)}</td></tr>
+        <tr class="total"><th scope="row">Variation sur l'exercice (${esc(labN)} − ${esc(labN1)})</th><td class="num">${fmt(c.cashTot.n - c.cashTot.n1)}</td><td class="num">—</td></tr>
+      </tfoot>
+    </table>
+    <p class="muted">Méthode : variation des soldes de trésorerie entre l'exercice ${esc(labN)} et ${esc(labN1)}, agrégée par rubrique de trésorerie (caisse, banques, VMP).</p>`;
+  }
+
+  if (id === "notes"){
+    return `
+    <h2>Notes &amp; rapport</h2>
+    <h3>1. Méthodologie de classement</h3>
+    <table>
+      <thead><tr><th>Section</th><th>Sous-titre</th><th>Rubrique</th><th>Préfixes de comptes</th><th>Trésorerie</th></tr></thead>
+      <tbody>${c.rulesHtml}</tbody>
+    </table>
+    <h3>2. Notes de l'entité</h3>
+    ${c.notesText}
+    <h3>3. Contrôles automatiques</h3>
+    <table>
+      <tbody>
+        <tr><th scope="row">Total Actif (${esc(labN)})</th><td class="num">${fmt(agg.perSection.ACTIF.n)}</td></tr>
+        <tr><th scope="row">Total Passif hors résultat (${esc(labN)})</th><td class="num">${fmt(agg.perSection.PASSIF.n)}</td></tr>
+        <tr><th scope="row">Résultat de l'exercice</th><td class="num">${fmt(agg.resultat.n)}</td></tr>
+        <tr class="total"><th scope="row">Écart Actif − (Passif + Résultat)</th><td class="num">${fmt(agg.ecart2)}</td></tr>
+        ${agg.unclassified.count ? `<tr><th scope="row">Comptes non classés</th><td class="num">${agg.unclassified.count} ligne(s)</td></tr>` : ""}
+      </tbody>
+    </table>
+    ${c.balanceLine}
+    <p class="muted">Document généré le ${esc(c.now)} à partir de ${esc(state.fileName || "données saisies manuellement")}.</p>
+    <button class="printbtn" onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button>`;
+  }
+  return `<h2>${esc(id)}</h2>`;
+}
+
+/* ---------- images embarquées (data-URI, telles quelles) ---------- */
+function imagesFor(tabId){
+  const list = state.images.filter(im=>im.tab === tabId);
+  if (!list.length) return "";
+  return list.map(im=>`
+    <figure class="fig">
+      <img src="${im.data}" alt="${esc(im.caption || im.name)}">
+      ${im.caption ? `<figcaption>${esc(im.caption)}</figcaption>` : ""}
+    </figure>`).join("");
 }
 
 function buildReport(){
@@ -831,22 +1457,17 @@ function buildReport(){
   const now = new Date().toLocaleString("fr-FR");
   const has = state.records.length > 0;
 
-  const rowsActif = agg.list.ACTIF;
-  const rowsPassif = agg.list.PASSIF;
-  const rowsCharges = agg.list.CHARGES;
-  const rowsProduits = agg.list.PRODUITS;
-
-  const cashRows = agg.buckets ? [...agg.buckets.values()].filter(b=>b.cash) : [];
+  const cashRows = agg.cashRows || [];
   const cashTot = cashRows.reduce((a,b)=>({n:a.n+b.n, n1:a.n1+b.n1}), {n:0,n1:0});
-
   const unc = agg.unclassified;
+
   const uncHtml = unc.count ? `
     <h3>Comptes non classés (${unc.count})</h3>
     <table>
       <thead><tr><th>Section</th><th class="num">${esc(labN)}</th><th class="num">${esc(labN1)}</th></tr></thead>
       <tbody><tr><th scope="row">Hors rubriques définies</th><td class="num">${fmt(unc.n)}</td><td class="num">${fmt(unc.n1)}</td></tr></tbody>
     </table>
-    <p class="warn">Ces comptes ne correspondent à aucun préfixe de rubrique : ajoutez une rubrique dans le panneau latéral pour les intégrer aux totaux.</p>` : "";
+    <p class="warn">Ces comptes ne correspondent à aucun préfixe de rubrique : ajoutez une rubrique (ou un sous-titre) dans le panneau latéral pour les intégrer aux totaux.</p>` : "";
 
   const balanceLine = agg.ok
     ? `<p class="ok">✔ Équilibre vérifié : Actif = Passif${agg.ok1?"":" (après intégration du résultat de l'exercice)"}.</p>`
@@ -857,17 +1478,33 @@ function buildReport(){
     : `<p class="muted">Aucune note renseignée.</p>`;
 
   const rulesHtml = state.rules.map(r=>`
-    <tr><td>${esc(r.section)}</td><td>${esc(r.label)}</td><td class="mono">${esc(r.prefixes)}</td><td>${r.cash?"Oui":"—"}</td></tr>`).join("");
+    <tr><td>${esc(r.section)}</td><td>${esc(r.group||"—")}</td><td>${esc(r.label)}</td><td class="mono">${esc(r.prefixes)}</td><td>${r.cash?"Oui":"—"}</td></tr>`).join("");
 
-  const sommaire = [
-    ["couverture","Couverture"],["sommaire","Sommaire"],["presentation","Présentation"],
-    ["bilan","Bilan"],["resultat","État de résultat"],["tresorerie","Flux de trésorerie"],["notes","Notes & Rapport"]
-  ].map(([id,label],i)=>`<li><a href="#" data-goto="${id}">${String(i+1).padStart(2,"0")} — ${label}</a></li>`).join("");
+  const visible = state.tabs.filter(t=>t.visible);
+  const safeVisible = visible.length ? visible : state.tabs;
 
-  const tabs = [
-    ["couverture","Couverture"],["sommaire","Sommaire"],["presentation","Présentation"],
-    ["bilan","Bilan"],["resultat","État de résultat"],["tresorerie","Flux de trésorerie"],["notes","Notes & Rapport"]
-  ].map(([id,label],i)=>`<button class="rtab${i===0?" active":""}" data-tab="${id}">${label}</button>`).join("");
+  const sommaire = safeVisible.map((t,i)=>
+    `<li><a href="#" data-goto="${esc(t.id)}">${String(i+1).padStart(2,"0")} — ${esc(t.label)}</a></li>`).join("");
+
+  const tabsHtml = safeVisible.map((t,i)=>
+    `<button class="rtab${i===0?" active":""}" data-tab="${esc(t.id)}">${esc(t.label)}</button>`).join("");
+
+  const c = {m, agg, labN, labN1, now, has, unc, uncHtml, balanceLine, notesText, rulesHtml,
+             sommaire, cashRows, cashTot};
+
+  const panels = safeVisible.map((t,i)=>{
+    let inner;
+    if (t.kind === "custom"){
+      inner = `<h2>${esc(t.label)}</h2>
+               <div class="notes">${esc(t.body || "").replace(/\n/g,"<br>") || "<span class='muted'>Onglet vide.</span>"}</div>`;
+    } else {
+      inner = builtinPanel(t.id, c);
+    }
+    inner += imagesFor(t.id);
+    return `  <section class="rpanel${i===0?" active":""}" id="p-${esc(t.id)}">
+${inner}
+  </section>`;
+  }).join("\n\n");
 
   const title = (m.societe || "Rapport financier") + (m.periode ? " — " + m.periode : "");
 
@@ -924,6 +1561,8 @@ function buildReport(){
   tbody th{font-weight:500;text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
   tbody td{padding:7px 10px;border-bottom:1px solid var(--line)}
   td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;font-family:Consolas,"SF Mono",Menlo,monospace}
+  tr.grp th{background:#eef3fa;font-weight:800;text-transform:uppercase;letter-spacing:.6px;font-size:12.2px;
+            color:var(--brand);border-top:1.5px solid var(--brand);border-bottom:1px solid var(--brand)}
   tr.total th,tr.total td{font-weight:800;background:#f2f5fa;border-top:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink)}
   tr.grand th,tr.grand td{font-weight:800;background:#e7edf7;font-size:14.5px;border-top:2px solid var(--brand);border-bottom:2px solid var(--brand)}
   tr.resultat th,tr.resultat td{background:#eaf6f1;color:#0f5c43;font-weight:800}
@@ -938,10 +1577,12 @@ function buildReport(){
   p.ko{color:var(--ko);font-weight:700;background:#fdeeed;border-left:4px solid var(--ko);padding:9px 12px;border-radius:0 6px 6px 0}
   p.warn{color:#8a5a00;background:#fff7e6;border-left:4px solid #e0a800;padding:9px 12px;border-radius:0 6px 6px 0;font-size:13px}
   .notes{white-space:normal;border:1px solid var(--line);border-radius:8px;padding:14px 16px;background:#fbfcfe}
+  .fig{margin:18px 0;text-align:center}
+  .fig img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:6px}
+  .fig figcaption{font-size:12px;color:var(--soft);margin-top:7px}
   .foot{margin-top:34px;padding-top:12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--soft);
         display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .printbtn{background:var(--brand);color:#fff;border:0;border-radius:7px;padding:9px 16px;cursor:pointer;font-weight:600;margin-top:14px}
-  .pagebreak{page-break-before:always}
 
   /* impression A4 / PDF */
   @media print{
@@ -950,7 +1591,7 @@ function buildReport(){
     .rtabs,.printbtn{display:none !important}
     .rpanel{display:block !important}
     .rpanel + .rpanel{page-break-before:always}
-    table,.card,.cover,.notes{page-break-inside:avoid}
+    table,.card,.cover,.notes,.fig{page-break-inside:avoid}
     thead{display:table-header-group}
     h2{page-break-after:avoid}
     a{color:inherit;text-decoration:none}
@@ -961,134 +1602,9 @@ function buildReport(){
 <body>
 <div class="wrap">
 
-  <nav class="rtabs">${tabs}</nav>
+  <nav class="rtabs">${tabsHtml}</nav>
 
-  <!-- COUVERTURE -->
-  <section class="rpanel active" id="p-couverture">
-    <div class="cover">
-      <div class="org">États financiers</div>
-      <h1>${esc(m.societe || "Rapport financier")}</h1>
-      <div class="sub">${esc(m.periode || "")}</div>
-      <p class="muted">Bilan, état de résultat et flux de trésorerie — document autonome généré automatiquement.</p>
-      <div class="meta">
-        <div><span>Période</span><b>${esc(m.periode || "—")}</b></div>
-        <div><span>Comparatif</span><b>${esc(labN)} vs ${esc(labN1)}</b></div>
-        <div><span>Devise</span><b>${esc(m.devise || "—")}</b></div>
-        <div><span>Lignes de données</span><b>${state.records.length}</b></div>
-        <div><span>Rubriques</span><b>${state.rules.length}</b></div>
-        <div><span>Équilibre</span><b>${agg.ok ? "OK" : "À vérifier"}</b></div>
-      </div>
-      <button class="printbtn" onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button>
-    </div>
-    ${balanceLine}
-  </section>
-
-  <!-- SOMMAIRE -->
-  <section class="rpanel" id="p-sommaire">
-    <h2>Sommaire</h2>
-    <ol class="toc">${sommaire}</ol>
-    <p class="muted">Document composé de ${state.records.length} ligne(s) de données agrégées en ${state.rules.length} rubrique(s).</p>
-  </section>
-
-  <!-- PRÉSENTATION -->
-  <section class="rpanel" id="p-presentation">
-    <h2>Présentation</h2>
-    <p>${esc(m.presentation || "").replace(/\n/g,"<br>") || "<span class='muted'>Aucune présentation.</span>"}</p>
-    <div class="cards">
-      <div class="card"><span>Total Actif</span><b>${fmt(agg.perSection.ACTIF.n)}</b><i>${esc(labN1)} : ${fmt(agg.perSection.ACTIF.n1)}</i></div>
-      <div class="card"><span>Total Passif</span><b>${fmt(agg.perSection.PASSIF.n)}</b><i>${esc(labN1)} : ${fmt(agg.perSection.PASSIF.n1)}</i></div>
-      <div class="card"><span>Résultat d'exploitation</span><b>${fmt(agg.resultat.n)}</b><i>${esc(labN1)} : ${fmt(agg.resultat.n1)}</i></div>
-      <div class="card"><span>Produits</span><b>${fmt(agg.perSection.PRODUITS.n)}</b><i>${esc(labN1)} : ${fmt(agg.perSection.PRODUITS.n1)}</i></div>
-      <div class="card"><span>Charges</span><b>${fmt(agg.perSection.CHARGES.n)}</b><i>${esc(labN1)} : ${fmt(agg.perSection.CHARGES.n1)}</i></div>
-      <div class="card"><span>Trésorerie nette</span><b>${fmt(cashTot.n)}</b><i>${esc(labN1)} : ${fmt(cashTot.n1)}</i></div>
-    </div>
-    ${balanceLine}
-  </section>
-
-  <!-- BILAN -->
-  <section class="rpanel" id="p-bilan">
-    <h2>Bilan — Actif</h2>
-    <table>
-      ${reportTable(rowsActif, labN, labN1)}
-      <tfoot>
-        <tr class="grand"><th scope="row">TOTAL ACTIF</th><td class="num">${fmt(agg.perSection.ACTIF.n)}</td><td class="num">${fmt(agg.perSection.ACTIF.n1)}</td></tr>
-      </tfoot>
-    </table>
-
-    <h2>Bilan — Passif</h2>
-    <table>
-      ${reportTable(rowsPassif, labN, labN1)}
-      <tfoot>
-        <tr class="resultat"><th scope="row">Résultat de l'exercice</th><td class="num">${fmt(agg.resultat.n)}</td><td class="num">${fmt(agg.resultat.n1)}</td></tr>
-        <tr class="grand"><th scope="row">TOTAL PASSIF</th><td class="num">${fmt(agg.perSection.PASSIF.n + agg.resultat.n)}</td><td class="num">${fmt(agg.perSection.PASSIF.n1 + agg.resultat.n1)}</td></tr>
-      </tfoot>
-    </table>
-    ${balanceLine}
-    ${uncHtml}
-    ${!has ? `<p class="warn">Aucune donnée importée : utilisez le panneau latéral pour importer un fichier Excel/CSV ou un PDF.</p>` : ""}
-  </section>
-
-  <!-- ÉTAT DE RÉSULTAT -->
-  <section class="rpanel" id="p-resultat">
-    <h2>État de résultat</h2>
-    <table>
-      <thead><tr><th>Charges</th><th class="num">${esc(labN)}</th><th class="num">${esc(labN1)}</th></tr></thead>
-      <tbody>${rowsCharges.length ? rowsCharges.map(r=>`<tr><th scope="row">${esc(r.label)}</th><td class="num">${fmt(r.n)}</td><td class="num">${fmt(r.n1)}</td></tr>`).join("") : `<tr><td colspan="3" class="muted">Aucune rubrique de charges.</td></tr>`}</tbody>
-      <tfoot><tr class="total"><th scope="row">Total charges</th><td class="num">${fmt(agg.perSection.CHARGES.n)}</td><td class="num">${fmt(agg.perSection.CHARGES.n1)}</td></tr></tfoot>
-    </table>
-
-    <table>
-      <thead><tr><th>Produits</th><th class="num">${esc(labN)}</th><th class="num">${esc(labN1)}</th></tr></thead>
-      <tbody>${rowsProduits.length ? rowsProduits.map(r=>`<tr><th scope="row">${esc(r.label)}</th><td class="num">${fmt(r.n)}</td><td class="num">${fmt(r.n1)}</td></tr>`).join("") : `<tr><td colspan="3" class="muted">Aucune rubrique de produits.</td></tr>`}</tbody>
-      <tfoot><tr class="total"><th scope="row">Total produits</th><td class="num">${fmt(agg.perSection.PRODUITS.n)}</td><td class="num">${fmt(agg.perSection.PRODUITS.n1)}</td></tr></tfoot>
-    </table>
-
-    <table>
-      <tbody>
-        <tr class="resultat"><th scope="row">RÉSULTAT DE L'EXERCICE (Produits − Charges)</th><td class="num">${fmt(agg.resultat.n)}</td><td class="num">${fmt(agg.resultat.n1)}</td></tr>
-      </tbody>
-    </table>
-    ${agg.resultat.n >= 0 ? `<p class="ok">✔ Résultat positif de ${fmt(agg.resultat.n)} ${esc(m.devise||"")}.</p>` : `<p class="ko">✘ Résultat déficitaire de ${fmt(Math.abs(agg.resultat.n))} ${esc(m.devise||"")}.</p>`}
-  </section>
-
-  <!-- FLUX DE TRÉSORERIE -->
-  <section class="rpanel" id="p-tresorerie">
-    <h2>Flux de trésorerie — variation des comptes de trésorerie</h2>
-    <table>
-      ${cashRows.length ? reportTable(cashRows, labN, labN1) : `<tbody><tr><td colspan="3" class="muted">Aucun compte de trésorerie identifié (cochez 💰 sur une rubrique).</td></tr></tbody>`}
-      <tfoot>
-        <tr class="grand"><th scope="row">SOLDE DE TRÉSORERIE</th><td class="num">${fmt(cashTot.n)}</td><td class="num">${fmt(cashTot.n1)}</td></tr>
-        <tr class="total"><th scope="row">Variation sur l'exercice (${esc(labN)} − ${esc(labN1)})</th><td class="num">${fmt(cashTot.n - cashTot.n1)}</td><td class="num">—</td></tr>
-      </tfoot>
-    </table>
-    <p class="muted">Méthode : variation des soldes de trésorerie entre l'exercice ${esc(labN)} et ${esc(labN1)}, agrégée par rubrique de trésorerie (caisse, banques, VMP).</p>
-    ${uncHtml ? "" : ""}
-  </section>
-
-  <!-- NOTES & RAPPORT -->
-  <section class="rpanel" id="p-notes">
-    <h2>Notes &amp; rapport</h2>
-    <h3>1. Méthodologie de classement</h3>
-    <table>
-      <thead><tr><th>Section</th><th>Rubrique</th><th>Préfixes de comptes</th><th>Trésorerie</th></tr></thead>
-      <tbody>${rulesHtml}</tbody>
-    </table>
-    <h3>2. Notes de l'entité</h3>
-    ${notesText}
-    <h3>3. Contrôles automatiques</h3>
-    <table>
-      <tbody>
-        <tr><th scope="row">Total Actif (${esc(labN)})</th><td class="num">${fmt(agg.perSection.ACTIF.n)}</td></tr>
-        <tr><th scope="row">Total Passif hors résultat (${esc(labN)})</th><td class="num">${fmt(agg.perSection.PASSIF.n)}</td></tr>
-        <tr><th scope="row">Résultat de l'exercice</th><td class="num">${fmt(agg.resultat.n)}</td></tr>
-        <tr class="total"><th scope="row">Écart Actif − (Passif + Résultat)</th><td class="num">${fmt(agg.ecart2)}</td></tr>
-        ${unc.count ? `<tr><th scope="row">Comptes non classés</th><td class="num">${unc.count} ligne(s)</td></tr>` : ""}
-      </tbody>
-    </table>
-    ${balanceLine}
-    <p class="muted">Document généré le ${esc(now)} à partir de ${esc(state.fileName || "données saisies manuellement")}.</p>
-    <button class="printbtn" onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button>
-  </section>
+${panels}
 
   <div class="foot">
     <span>${esc(m.societe || "Rapport financier")} — ${esc(m.periode || "")}</span>
@@ -1108,12 +1624,13 @@ function buildReport(){
   document.querySelectorAll("[data-goto]").forEach(function(a){
     a.addEventListener("click", function(e){ e.preventDefault(); show(a.getAttribute("data-goto")); });
   });
-  show("couverture");
+  if (tabs[0]) show(tabs[0].dataset.tab);
 })();
 <\/script>
 </body>
 </html>`;
 }
+
 
 /* ============================================================
    6. SYNCHRO APERÇU / RAW
@@ -1217,15 +1734,34 @@ function printReport(){
    8. PERSISTANCE (localStorage)
    ============================================================ */
 const LS_KEY = "rfs-state-v1";
+let saveTimer = null, saveWarned = false;
+
 function save(){
-  try{
-    localStorage.setItem(LS_KEY, JSON.stringify({
-      meta:state.meta, rules:state.rules, records:state.records,
-      mapping:state.mapping, headerRow:state.headerRow, sheet:state.sheet,
-      sheets:state.sheets, fileName:state.fileName, pdfLines:state.pdf.lines
-    }));
-  }catch(e){ /* quota / mode privé : ignore */ }
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(writeSave, 400);   // évite de resérialiser à chaque frappe
 }
+
+function writeSave(){
+  const payload = {
+    meta:state.meta, rules:state.rules, rulePreset:state.rulePreset, records:state.records,
+    mapping:state.mapping, headerRow:state.headerRow, sheet:state.sheet,
+    sheets:state.sheets, fileName:state.fileName, pdfLines:state.pdf.lines,
+    tabs:state.tabs, images:state.images
+  };
+  try{
+    localStorage.setItem(LS_KEY, JSON.stringify(payload));
+  }catch(e){
+    try{   // quota dépassé : on garde tout SAUF les images
+      delete payload.images;
+      localStorage.setItem(LS_KEY, JSON.stringify(payload));
+      if (!saveWarned){
+        saveWarned = true;
+        status("Session sauvegardée sans les images (quota localStorage) — le HTML exporté les contient.", "warn");
+      }
+    }catch(e2){ /* mode privé : on ignore */ }
+  }
+}
+
 function load(){
   try{
     const raw = localStorage.getItem(LS_KEY);
@@ -1233,11 +1769,14 @@ function load(){
     const d = JSON.parse(raw);
     if (d.meta) Object.assign(state.meta, d.meta);
     if (Array.isArray(d.rules) && d.rules.length) state.rules = d.rules;
+    if (d.rulePreset) state.rulePreset = d.rulePreset;
     if (Array.isArray(d.records)) state.records = d.records;
     if (d.mapping) state.mapping = d.mapping;
     if (typeof d.headerRow === "number") state.headerRow = d.headerRow;
     if (Array.isArray(d.sheets) && d.sheets.length){ state.sheets = d.sheets; state.fileName = d.fileName||""; state.sheet = d.sheet||0; }
     if (Array.isArray(d.pdfLines)) state.pdf.lines = d.pdfLines;
+    if (Array.isArray(d.tabs) && d.tabs.length) state.tabs = d.tabs;
+    if (Array.isArray(d.images)) state.images = d.images;
     return true;
   }catch(e){ return false; }
 }
@@ -1279,6 +1818,9 @@ function loadDemo(){
    ============================================================ */
 function renderMeta(){
   $("mSociete").value = state.meta.societe;
+  $("mMf").value = state.meta.mf || "";
+  $("mCloture").value = state.meta.cloture || "";
+  $("mAdresse").value = state.meta.adresse || "";
   $("mPeriode").value = state.meta.periode;
   $("mDevise").value = state.meta.devise;
   $("mLabN").value = state.meta.labN;
@@ -1290,7 +1832,8 @@ function renderMeta(){
 function bindMeta(id, key){
   $(id).addEventListener("input", e=>{ state.meta[key] = e.target.value; scheduleRegen(); });
 }
-["mSociete|societe","mPeriode|periode","mDevise|devise","mLabN|labN","mLabN1|labN1","mPresentation|presentation","mNotes|notes"]
+["mSociete|societe","mMf|mf","mCloture|cloture","mAdresse|adresse","mPeriode|periode","mDevise|devise",
+ "mLabN|labN","mLabN1|labN1","mPresentation|presentation","mNotes|notes"]
   .forEach(pair=>{ const [id,key] = pair.split("|"); bindMeta(id,key); });
 
 $("fileExcel").addEventListener("change", e=>{ if (e.target.files[0]) importExcel(e.target.files[0]); e.target.value=""; });
@@ -1310,13 +1853,12 @@ $("btnBuild").addEventListener("click", buildRecords);
 });
 
 $("btnAddRule").addEventListener("click", ()=>{
-  state.rules.push({section:"ACTIF", label:"Nouvelle rubrique", prefixes:"", cash:false});
+  state.rules.push({section:"ACTIF", group:"", label:"Nouvelle rubrique", prefixes:"", cash:false});
+  state.rulePreset = "custom"; $("rulePreset").value = "custom";
   renderRules(); regenerate();
 });
-$("btnResetRules").addEventListener("click", ()=>{
-  state.rules = JSON.parse(JSON.stringify(DEFAULT_RULES));
-  renderRules(); regenerate(); toast("Rubriques réinitialisées.","ok");
-});
+$("btnResetRules").addEventListener("click", ()=> applyRulePreset(state.rulePreset === "custom" ? "tunisie" : state.rulePreset));
+$("rulePreset").addEventListener("change", e=> applyRulePreset(e.target.value));
 
 $("btnQuickAdd").addEventListener("click", ()=>{
   const txt = $("quickAdd").value;
@@ -1354,6 +1896,154 @@ $("btnPdfAll").addEventListener("click", ()=>{
   state.pdf.lines.forEach(l=>{ if (!l.sep) l.target = "rapport"; });
   renderPdfLines(); toast("Toutes les lignes sont affectées aux notes du rapport.","ok");
 });
+$("btnPdfAuto").addEventListener("click", pdfAutoImport);
+$("btnPdfAccounts").addEventListener("click", ()=>{
+  if (!state.pdf.lines.length){ toast("Importez d'abord un PDF.","err"); return; }
+  pdfDetectMeta();
+  const r = pdfImportAccounts();
+  if (r.added){ renderRecords(); regenerate(); toast(r.added + " compte(s) importé(s) · " + r.skipped + " ignoré(s).","ok"); }
+  else toast("Aucun compte détecté dans ce PDF.","err");
+});
+$("btnPdfStmts").addEventListener("click", ()=>{
+  if (!state.pdf.lines.length){ toast("Importez d'abord un PDF.","err"); return; }
+  pdfDetectMeta();
+  const r = pdfImportStatements();
+  if (r.added){ renderRecords(); regenerate(); toast(r.added + " rubrique(s) d'état importée(s) · " + r.skipped + " ignorée(s).","ok"); }
+  else toast("Aucune rubrique d'état détectée dans ce PDF.","err");
+});
+
+/* ============================================================
+   10 bis. ONGLETS DU RAPPORT
+   ============================================================ */
+function renderTabs(){
+  const box = $("tabList");
+  if (!state.tabs.length){
+    box.innerHTML = `<div class="tabrow"><span class="hint" style="margin:2px">Aucun onglet.</span></div>`;
+    return;
+  }
+  box.innerHTML = state.tabs.map((t,i)=>`
+    <div class="tabrow ${t.visible?"":"off"}" data-row="${i}">
+      <button class="move" data-up="${i}" title="Monter">▲</button>
+      <button class="move" data-down="${i}" title="Descendre">▼</button>
+      <input type="text" data-lab="${i}" value="${esc(t.label)}" ${t.kind==="builtin"?"":' placeholder="Titre de l\'onglet"'}>
+      <span class="kind">${t.kind==="builtin"?"base":"perso"}</span>
+      <button class="eye" data-eye="${i}" title="Afficher / masquer">${t.visible?"👁":"🚫"}</button>
+      <button class="xbtn" data-del="${i}" title="${t.kind==="builtin"?"Masquer l'onglet":"Supprimer l'onglet"}">✕</button>
+    </div>`).join("");
+
+  box.querySelectorAll("[data-lab]").forEach(inp=>{
+    inp.addEventListener("input", ()=>{
+      state.tabs[+inp.dataset.lab].label = inp.value || "(onglet)";
+      scheduleRegen();
+    });
+  });
+  box.querySelectorAll("[data-up]").forEach(b=> b.addEventListener("click", ()=>moveTab(+b.dataset.up,-1)));
+  box.querySelectorAll("[data-down]").forEach(b=> b.addEventListener("click", ()=>moveTab(+b.dataset.down,1)));
+  box.querySelectorAll("[data-eye]").forEach(b=> b.addEventListener("click", ()=>{
+    const i = +b.dataset.eye;
+    state.tabs[i].visible = !state.tabs[i].visible;
+    renderTabs(); regenerate(); save();
+  }));
+  box.querySelectorAll("[data-del]").forEach(b=> b.addEventListener("click", ()=>{
+    const i = +b.dataset.del;
+    if (state.tabs.length <= 1){ toast("Il faut garder au moins un onglet.","err"); return; }
+    const t = state.tabs[i];
+    if (t.kind === "builtin"){ t.visible = false; toast("Onglet masqué (réinitialisable).","ok"); }
+    else { state.tabs.splice(i,1); toast("Onglet supprimé.","ok"); }
+    renderTabs(); regenerate(); save();
+  }));
+}
+
+function moveTab(i, dir){
+  const j = i + dir;
+  if (j < 0 || j >= state.tabs.length) return;
+  const a = state.tabs;
+  [a[i], a[j]] = [a[j], a[i]];
+  renderTabs(); regenerate(); save();
+}
+
+$("btnAddTab").addEventListener("click", ()=>{
+  $("newTabForm").style.display = "block";
+  $("newTabTitle").value = ""; $("newTabBody").value = "";
+  $("newTabTitle").focus();
+});
+$("btnCancelTab").addEventListener("click", ()=>{ $("newTabForm").style.display = "none"; });
+$("btnConfirmTab").addEventListener("click", ()=>{
+  const title = $("newTabTitle").value.trim();
+  if (!title){ toast("Donnez un titre à l'onglet.","err"); return; }
+  const id = "perso-" + Date.now().toString(36);
+  state.tabs.push({id, label:title, kind:"custom", visible:true, body:$("newTabBody").value});
+  $("newTabForm").style.display = "none";
+  renderTabs(); regenerate(); save();
+  toast("Onglet « " + title + " » ajouté.","ok");
+});
+$("btnResetTabs").addEventListener("click", ()=>{
+  state.tabs = JSON.parse(JSON.stringify(DEFAULT_TABS));
+  renderTabs(); regenerate(); save();
+  toast("Onglets réinitialisés (les personnalisés sont perdus).","ok");
+});
+
+/* ============================================================
+   10 ter. IMAGES / PIÈCES JOINTES
+   ============================================================ */
+function renderImages(){
+  const box = $("imgList");
+  if (!state.images.length){
+    box.innerHTML = `<div class="hint" style="margin-top:6px">Aucune image.</div>`;
+    return;
+  }
+  const opts = state.tabs.map(t=>`<option value="${esc(t.id)}">${esc(t.label)}</option>`).join("");
+  box.innerHTML = state.images.map((im,i)=>`
+    <div class="imgrow">
+      <img src="${im.data}" alt="${esc(im.caption || im.name)}">
+      <div class="meta">
+        <div class="fname" title="${esc(im.name)}">${esc(im.name)} · ${(im.data.length*0.75/1024).toFixed(0)} Ko</div>
+        <input type="text" data-cap="${i}" value="${esc(im.caption||"")}" placeholder="Légende (facultatif)">
+        <select data-tab="${i}">${opts}</select>
+      </div>
+      <button class="xbtn" data-imgdel="${i}" title="Supprimer">✕</button>
+    </div>`).join("");
+  box.querySelectorAll("[data-cap]").forEach(inp=>{
+    inp.addEventListener("input", ()=>{ state.images[+inp.dataset.cap].caption = inp.value; scheduleRegen(); });
+  });
+  box.querySelectorAll("[data-tab]").forEach(sel=>{
+    sel.value = state.images[+sel.dataset.tab].tab;
+    sel.addEventListener("change", ()=>{ state.images[+sel.dataset.tab].tab = sel.value; regenerate(); });
+  });
+  box.querySelectorAll("[data-imgdel]").forEach(b=> b.addEventListener("click", ()=>{
+    state.images.splice(+b.dataset.imgdel,1);
+    renderImages(); regenerate(); save();
+  }));
+}
+
+$("fileImage").addEventListener("change", e=>{
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  const target = (state.tabs[0] && state.tabs[0].id) || "couverture";
+  let pending = files.length, tooBig = 0;
+  files.forEach(file=>{
+    if (file.size > 6*1024*1024){ tooBig++; pending--; if (!pending) done(); return; }
+    const fr = new FileReader();
+    fr.onload = ()=>{
+      state.images.push({
+        id:"img-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,6),
+        name:file.name, caption:"", tab:target, data:fr.result
+      });
+      pending--;
+      if (!pending) done();
+    };
+    fr.onerror = ()=>{ pending--; if (!pending) done(); };
+    fr.readAsDataURL(file);
+  });
+  function done(){
+    e.target.value = "";
+    renderImages(); regenerate();
+    let msg = state.images.length + " image(s) dans le rapport";
+    if (tooBig) msg += " · " + tooBig + " fichier(s) > 6 Mo ignoré(s)";
+    toast(msg, tooBig ? "err" : "ok");
+    if (tooBig) status("Image trop lourde ignorée (> 6 Mo).", "warn");
+  }
+});
 
 $("btnDemo").addEventListener("click", loadDemo);
 $("btnGenerate").addEventListener("click", ()=>{ state.manualRaw = false; regenerate(); toast("Rapport régénéré.","ok"); });
@@ -1372,11 +2062,14 @@ $("rawEditor").addEventListener("input", ()=>{ state.manualRaw = true; updateSta
 /* ---------- amorçage ---------- */
 (function init(){
   const restored = load();
+  $("rulePreset").value = state.rulePreset || "tunisie";
   renderSheetOptions();
   renderMappingOptions();
   renderRecords();
   renderRules();
   renderMeta();
+  renderTabs();
+  renderImages();
   renderPdfLines();
   if (state.sheets.length){ $("fileName").textContent = state.fileName || "session restaurée"; }
   regenerate();
