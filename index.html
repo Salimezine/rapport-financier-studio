@@ -1,0 +1,1391 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rapport Financier Studio — Import Excel/CSV/PDF → HTML autonome</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root{
+    --bg:#0e1420; --panel:#151d2c; --panel2:#1b2536; --line:#27334a;
+    --txt:#e6ecf7; --muted:#8fa1bf; --accent:#4f8cff; --accent2:#2ecc8f;
+    --warn:#ffb454; --danger:#ff6b6b;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt)}
+  button,input,select,textarea{font:inherit;color:inherit}
+  .app{display:flex;flex-direction:column;height:100vh}
+
+  /* ---------- topbar ---------- */
+  .topbar{display:flex;align-items:center;gap:14px;padding:10px 16px;background:linear-gradient(180deg,#182135,#131b2a);border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px}
+  .brand .logo{width:28px;height:28px;border-radius:7px;background:linear-gradient(135deg,var(--accent),#8b5cf6);display:grid;place-items:center;font-size:15px}
+  .brand small{display:block;font-weight:500;color:var(--muted);font-size:11px}
+  .spacer{flex:1}
+  .btn{background:var(--panel2);border:1px solid var(--line);color:var(--txt);padding:7px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;transition:.15s}
+  .btn:hover{border-color:var(--accent);background:#212e45}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .btn.primary:hover{filter:brightness(1.1)}
+  .btn.ghost{background:transparent}
+  .btn.sm{padding:4px 8px;font-size:12px;border-radius:6px}
+  .btn.danger:hover{border-color:var(--danger);color:var(--danger)}
+  .filelabel{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+  .filelabel input{display:none}
+
+  /* ---------- workspace ---------- */
+  .workspace{flex:1;display:grid;grid-template-columns:390px 1fr;min-height:0}
+  .sidebar{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:12px}
+  .stage{display:flex;flex-direction:column;min-width:0;min-height:0}
+  .stage-toolbar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{background:transparent;border:0;padding:7px 14px;cursor:pointer;color:var(--muted)}
+  .seg button.active{background:var(--accent);color:#fff;font-weight:600}
+  .views{flex:1;min-height:0;position:relative;background:#0b111b}
+  .view{position:absolute;inset:0}
+  .view.hidden{display:none}
+  #previewFrame{width:100%;height:100%;border:0;background:#fff}
+  #rawEditor{width:100%;height:100%;resize:none;border:0;background:#0b111b;color:#d7e3f7;
+    font-family:var(--mono);font-size:12.5px;line-height:1.55;padding:16px;outline:none;tab-size:2;white-space:pre}
+  .statusbar{display:flex;gap:14px;align-items:center;padding:6px 14px;background:#101827;border-top:1px solid var(--line);color:var(--muted);font-size:12px;flex-wrap:wrap}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--accent2);display:inline-block;margin-right:6px}
+  .dot.err{background:var(--danger)} .dot.warn{background:var(--warn)}
+
+  /* ---------- sidebar blocks ---------- */
+  details{background:var(--panel2);border:1px solid var(--line);border-radius:10px;margin-bottom:10px;overflow:hidden}
+  summary{cursor:pointer;padding:9px 12px;font-weight:600;font-size:13px;list-style:none;display:flex;align-items:center;gap:8px;user-select:none}
+  summary::-webkit-details-marker{display:none}
+  summary::before{content:"▸";color:var(--accent);transition:.15s}
+  details[open] summary::before{transform:rotate(90deg)}
+  .body{padding:4px 12px 12px;border-top:1px solid var(--line)}
+  .row{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+  .row label{color:var(--muted);font-size:12px;min-width:88px}
+  .field{flex:1;min-width:0;background:#0f1625;border:1px solid var(--line);border-radius:7px;padding:6px 8px;outline:none}
+  .field:focus{border-color:var(--accent)}
+  select.field{cursor:pointer}
+  textarea.field{resize:vertical;min-height:70px;line-height:1.45}
+  .hint{color:var(--muted);font-size:11.5px;margin-top:6px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700}
+  .badge.ok{background:rgba(46,204,143,.15);color:var(--accent2);border:1px solid rgba(46,204,143,.4)}
+  .badge.ko{background:rgba(255,107,107,.14);color:var(--danger);border:1px solid rgba(255,107,107,.4)}
+  .badge.neutral{background:rgba(143,161,191,.12);color:var(--muted);border:1px solid var(--line)}
+  .kv{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--line);font-size:13px}
+  .kv:last-child{border-bottom:0}
+  .kv b{font-variant-numeric:tabular-nums}
+
+  table.mini{width:100%;border-collapse:collapse;font-size:12px}
+  table.mini th{background:#101827;color:var(--muted);text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);font-weight:600}
+  table.mini td{padding:4px 5px;border-bottom:1px solid #1e2941;vertical-align:middle}
+  table.mini input,table.mini select{width:100%;background:#0f1625;border:1px solid var(--line);border-radius:5px;padding:3px 5px;font-size:12px;outline:none}
+  table.mini input:focus,table.mini select:focus{border-color:var(--accent)}
+  table.mini td.num input{text-align:right;font-variant-numeric:tabular-nums}
+  .scroller{max-height:230px;overflow:auto;margin-top:6px;border:1px solid var(--line);border-radius:8px}
+  .xbtn{background:none;border:0;color:var(--muted);cursor:pointer;font-size:14px;padding:0 4px}
+  .xbtn:hover{color:var(--danger)}
+  .tagline{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);margin-top:8px}
+
+  .pdflines{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+  .pdline{display:flex;gap:6px;align-items:center;padding:4px 6px;border-bottom:1px solid #1e2941}
+  .pdline input[type=text]{flex:1;min-width:0;background:transparent;border:1px solid transparent;border-radius:5px;padding:3px 5px;font-size:12px;outline:none}
+  .pdline input[type=text]:focus{background:#0f1625;border-color:var(--accent)}
+  .pdline select{background:#0f1625;border:1px solid var(--line);border-radius:5px;font-size:11px;padding:2px 3px;max-width:118px}
+  .pdline .idx{color:var(--muted);font-size:10.5px;width:26px;text-align:right;flex:none}
+
+  .toast{position:fixed;bottom:52px;left:50%;transform:translateX(-50%) translateY(20px);background:#1d2942;border:1px solid var(--accent);
+    color:var(--txt);padding:9px 16px;border-radius:9px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:80vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast.err{border-color:var(--danger)}
+  .toast.ok{border-color:var(--accent2)}
+
+  @media (max-width:1050px){.workspace{grid-template-columns:1fr}.sidebar{max-height:44vh;border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">▤</div>
+      <div>Rapport Financier Studio<small>Excel / CSV / PDF → rapport HTML autonome + impression A4</small></div>
+    </div>
+
+    <label class="btn filelabel">📂 Importer Excel / CSV
+      <input type="file" id="fileExcel" accept=".xlsx,.xls,.csv">
+    </label>
+    <label class="btn filelabel">📄 Importer PDF
+      <input type="file" id="filePdf" accept=".pdf">
+    </label>
+    <button class="btn ghost" id="btnDemo" title="Charger un jeu d'exemple équilibré">🧪 Exemple</button>
+    <div class="spacer"></div>
+    <button class="btn primary" id="btnGenerate">⚙️ Générer le rapport</button>
+    <button class="btn" id="btnPrint">🖨️ Imprimer / PDF</button>
+  </header>
+
+  <div class="workspace">
+
+    <!-- ==================== SIDEBAR ==================== -->
+    <aside class="sidebar">
+
+      <details open>
+        <summary>1. Import &amp; feuilles</summary>
+        <div class="body">
+          <div class="row">
+            <label>Fichier</label>
+            <div class="field" id="fileName" style="color:var(--muted)">Aucun fichier importé</div>
+          </div>
+          <div class="row">
+            <label>Feuille</label>
+            <select class="field" id="sheetSel"></select>
+          </div>
+          <div class="row">
+            <label>Ligne en-tête</label>
+            <select class="field" id="headerRowSel"></select>
+          </div>
+          <div class="row">
+            <button class="btn sm" id="btnAuto">🔎 Détection automatique</button>
+            <button class="btn sm primary" id="btnBuild">🧱 Construire les données</button>
+          </div>
+          <div class="hint">Détection : <b>Compte</b>, <b>Libellé</b>, <b>N</b>, <b>N-1</b>. Corrigez le mapping ci-dessous si nécessaire, puis « Construire les données ».</div>
+        </div>
+      </details>
+
+      <details open>
+        <summary>2. Mapping des colonnes</summary>
+        <div class="body">
+          <div class="row"><label>Compte</label><select class="field" id="mapCompte"></select></div>
+          <div class="row"><label>Libellé</label><select class="field" id="mapLibelle"></select></div>
+          <div class="grid2">
+            <div class="row"><label>N</label><select class="field" id="mapN"></select></div>
+            <div class="row"><label>N-1</label><select class="field" id="mapN1"></select></div>
+          </div>
+          <div class="hint">Période affichée : <b id="periodEcho">N</b> / <b id="prevEcho">N-1</b> (modifiable dans « Métadonnées »).</div>
+        </div>
+      </details>
+
+      <details open>
+        <summary>3. Données &amp; édition</summary>
+        <div class="body">
+          <div class="row">
+            <span class="badge neutral" id="recCount">0 ligne</span>
+            <span class="badge neutral" id="sumN">Σ N = 0</span>
+            <span class="badge neutral" id="sumN1">Σ N-1 = 0</span>
+          </div>
+          <div class="scroller">
+            <table class="mini" id="recTable">
+              <thead><tr><th style="width:82px">Compte</th><th>Libellé</th><th style="width:74px">N</th><th style="width:74px">N-1</th><th style="width:22px"></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="hint">Ajout rapide (une ligne = <code>compte libellé N N-1</code>) :</div>
+          <textarea class="field" id="quickAdd" placeholder="218300 Immobilisations corporelles 250000 240000&#10;411000 Clients 120000 110000" style="min-height:56px;font-family:var(--mono);font-size:12px"></textarea>
+          <div class="row"><button class="btn sm" id="btnQuickAdd">➕ Ajouter les lignes</button>
+            <button class="btn sm danger" id="btnClearRec">🗑 Tout effacer</button></div>
+        </div>
+      </details>
+
+      <details open>
+        <summary>4. Rubriques &amp; agrégation</summary>
+        <div class="body">
+          <table class="mini" id="ruleTable">
+            <thead><tr><th style="width:96px">Section</th><th>Rubrique</th><th style="width:112px">Préfixes</th><th style="width:30px" title="Compte de trésorerie">💰</th><th style="width:22px"></th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div class="row">
+            <button class="btn sm" id="btnAddRule">➕ Rubrique</button>
+            <button class="btn sm" id="btnResetRules">↺ Réinitialiser</button>
+          </div>
+          <div class="hint">Un compte est rattaché à la rubrique dont le <b>préfixe</b> le plus long correspond. Les comptes non reconnus apparaissent dans « Non classés ».</div>
+        </div>
+      </details>
+
+      <details>
+        <summary>5. Contrôle d'équilibre</summary>
+        <div class="body" id="balanceBox">
+          <div class="kv"><span>Total Actif (N)</span><b id="bActif">—</b></div>
+          <div class="kv"><span>Total Passif (N)</span><b id="bPassif">—</b></div>
+          <div class="kv"><span>Résultat de l'exercice (N)</span><b id="bResultat">—</b></div>
+          <div class="kv"><span>Écart Actif − Passif</span><b id="bEcart">—</b></div>
+          <div class="kv"><span>Écart Actif − (Passif + Résultat)</span><b id="bEcart2">—</b></div>
+          <div class="row" style="margin-bottom:0"><span class="badge neutral" id="bBadge">En attente de données</span></div>
+        </div>
+      </details>
+
+      <details>
+        <summary>6. PDF : extraction &amp; affectation</summary>
+        <div class="body">
+          <div class="row">
+            <button class="btn sm" id="btnPdfExtract">🔍 Extraire le texte du PDF</button>
+            <span class="badge neutral" id="pdfStat">aucun PDF</span>
+          </div>
+          <div class="hint">Affectez chaque ligne extraite : <b>Bilan</b> / <b>État de résultat</b> → données chiffrées, <b>Rapport</b> → notes, <b>Manuel</b> → saisie libre. PDF scanné (image) : utilisez la saisie manuelle ci-dessous.</div>
+          <div class="pdflines" id="pdfLines"><div class="pdline"><span class="hint" style="margin:4px">Aucune ligne extraite.</span></div></div>
+          <div class="row">
+            <button class="btn sm primary" id="btnPdfApply">✅ Appliquer les affectations</button>
+            <button class="btn sm" id="btnPdfAll">⬇ Tout → Rapport</button>
+          </div>
+          <div class="hint">Saisie manuelle (même format que l'ajout rapide) :</div>
+          <textarea class="field" id="manualEntry" placeholder="compte libellé N N-1" style="min-height:56px;font-family:var(--mono);font-size:12px"></textarea>
+          <div class="row"><button class="btn sm" id="btnManualAdd">➕ Ajouter</button></div>
+        </div>
+      </details>
+
+      <details open>
+        <summary>7. Métadonnées du rapport</summary>
+        <div class="body">
+          <div class="row"><label>Société</label><input class="field" id="mSociete" placeholder="Raison sociale"></div>
+          <div class="grid2">
+            <div class="row"><label>Période</label><input class="field" id="mPeriode" placeholder="Exercice 2025"></div>
+            <div class="row"><label>Devise</label><input class="field" id="mDevise" placeholder="MAD / EUR / USD"></div>
+          </div>
+          <div class="grid2">
+            <div class="row"><label>Col. N</label><input class="field" id="mLabN" placeholder="N"></div>
+            <div class="row"><label>Col. N-1</label><input class="field" id="mLabN1" placeholder="N-1"></div>
+          </div>
+          <div class="hint">Présentation :</div>
+          <textarea class="field" id="mPresentation"></textarea>
+          <div class="hint">Notes &amp; rapport :</div>
+          <textarea class="field" id="mNotes" style="min-height:90px"></textarea>
+        </div>
+      </details>
+
+    </aside>
+
+    <!-- ==================== STAGE ==================== -->
+    <main class="stage">
+      <div class="stage-toolbar">
+        <div class="seg">
+          <button id="tabPreview" class="active">👁 Aperçu en direct</button>
+          <button id="tabRaw">&lt;/&gt; Code HTML Raw</button>
+        </div>
+        <div class="spacer"></div>
+        <button class="btn sm" id="btnCopy">📋 Copier Raw</button>
+        <button class="btn sm" id="btnDownload">⬇ Télécharger .html</button>
+        <button class="btn sm" id="btnApplyRaw" title="Injecter le code de l'éditeur dans l'aperçu">⬅ Appliquer Raw</button>
+        <button class="btn sm" id="btnRegen" title="Reconstruire le code depuis les données">↺ Régénérer</button>
+      </div>
+      <div class="views">
+        <div class="view" id="viewPreview"><iframe id="previewFrame" title="Aperçu du rapport"></iframe></div>
+        <div class="view hidden" id="viewRaw"><textarea id="rawEditor" spellcheck="false" wrap="off"></textarea></div>
+      </div>
+    </main>
+  </div>
+
+  <footer class="statusbar">
+    <span><span class="dot" id="stDot"></span><span id="stMsg">Prêt.</span></span>
+    <span id="stRaw"></span>
+    <div class="spacer"></div>
+    <span id="stStats"></span>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   RAPPORT FINANCIER STUDIO — 100 % client-side
+   ============================================================ */
+"use strict";
+
+if (window.pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+}
+
+/* ---------- état ---------- */
+const DEFAULT_RULES = [
+  {section:"ACTIF",   label:"Immobilisations",                                 prefixes:"2",               cash:false},
+  {section:"ACTIF",   label:"Stocks et en-cours",                              prefixes:"3",               cash:false},
+  {section:"ACTIF",   label:"Créances clients et comptes rattachés",           prefixes:"41",              cash:false},
+  {section:"ACTIF",   label:"Autres créances et débiteurs divers",             prefixes:"42,46,47,48",     cash:false},
+  {section:"ACTIF",   label:"Trésorerie (banques, caisse, VMP)",               prefixes:"51,52,53,58",     cash:true},
+  {section:"PASSIF",  label:"Capitaux propres et ressources durables",         prefixes:"1",               cash:false},
+  {section:"PASSIF",  label:"Dettes financières, fournisseurs et comptes hors exploitation", prefixes:"40,43,44,45,49", cash:false},
+  {section:"CHARGES", label:"Charges d'exploitation, financières et exceptionnelles", prefixes:"6",           cash:false},
+  {section:"PRODUITS",label:"Produits d'exploitation, financiers et exceptionnels",  prefixes:"7",           cash:false}
+];
+
+const state = {
+  fileName:"",
+  sheets:[],           // {name, rows:[[...]]}
+  sheet:0,
+  headerRow:0,
+  mapping:{compte:-1, libelle:-1, n:-1, n1:-1},
+  records:[],          // {compte, libelle, n, n1}
+  rules: JSON.parse(JSON.stringify(DEFAULT_RULES)),
+  pdf:{lines:[], applied:false},   // lines: {text, target}
+  meta:{
+    societe:"", periode:"Exercice", devise:"",
+    labN:"N", labN1:"N-1",
+    presentation:"Le présent rapport a été établi à partir des états financiers fournis. Les montants sont exprimés en unités monétaires courantes et comparés à l'exercice précédent.",
+    notes:""
+  },
+  generatedHtml:"",
+  reportHtml:"",
+  manualRaw:false
+};
+
+/* ---------- utilitaires ---------- */
+const $ = id => document.getElementById(id);
+const esc = v => String(v==null?"":v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nf = new Intl.NumberFormat("fr-FR",{minimumFractionDigits:2, maximumFractionDigits:2});
+const fmt = v => nf.format(Number.isFinite(v)?v:0);
+
+function parseNum(v){
+  if (v===null || v===undefined) return 0;
+  if (typeof v === "number") return Number.isFinite(v)?v:0;
+  let s = String(v).trim();
+  if (!s) return 0;
+  let neg = false;
+  if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1,-1); }
+  if (/-\s*$/.test(s) || /^-/.test(s)) { neg = true; }
+  s = s.replace(/\s|\u00a0/g,"").replace(/[^\d.,\-]/g,"");
+  const lc = s.lastIndexOf(","), ld = s.lastIndexOf(".");
+  if (lc>-1 && ld>-1){
+    s = lc>ld ? s.replace(/\./g,"").replace(",",".") : s.replace(/,/g,"");
+  } else if (lc>-1){
+    s = s.replace(",",".");
+  }
+  const n = parseFloat(s);
+  if (!Number.isFinite(n)) return 0;
+  return neg ? -Math.abs(n) : n;
+}
+
+function accountCore(c){
+  const digits = String(c==null?"":c).replace(/[^0-9]/g,"");
+  return digits.replace(/^0+/,"");
+}
+
+function toast(msg, kind){
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "toast show" + (kind?(" "+kind):"");
+  clearTimeout(t._t);
+  t._t = setTimeout(()=>{ t.className="toast"; }, 2600);
+}
+function status(msg, kind){
+  $("stMsg").textContent = msg;
+  $("stDot").className = "dot" + (kind?(" "+kind):"");
+}
+
+/* ============================================================
+   1. IMPORT EXCEL / CSV
+   ============================================================ */
+async function importExcel(file){
+  if (typeof XLSX === "undefined"){ toast("SheetJS non chargé (CDN inaccessible).","err"); return; }
+  status("Lecture du fichier…");
+  try{
+    let wb;
+    if (/\.csv$/i.test(file.name)){
+      wb = XLSX.read(await file.text(), {type:"string"});
+    } else {
+      const buf = new Uint8Array(await file.arrayBuffer());
+      wb = XLSX.read(buf, {type:"array", cellDates:true});
+    }
+    state.fileName = file.name;
+    state.sheets = wb.SheetNames.map(n => ({
+      name:n,
+      rows: XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, raw:true, defval:""})
+    }));
+    state.sheet = 0;
+    state.records = [];
+    renderSheetOptions();
+    autoDetect();
+    status("Fichier importé : " + file.name, "ok");
+    toast("Fichier importé : " + state.sheets.length + " feuille(s). Cliquez sur « Construire les données ».", "ok");
+    save();
+  }catch(e){
+    console.error(e);
+    status("Échec de lecture du fichier.", "err");
+    toast("Impossible de lire le fichier : " + e.message, "err");
+  }
+}
+
+function renderSheetOptions(){
+  const sel = $("sheetSel");
+  sel.innerHTML = state.sheets.map((s,i)=>`<option value="${i}">${esc(s.name)} (${s.rows.length} lignes)</option>`).join("") || `<option value="0">—</option>`;
+  sel.value = String(state.sheet);
+  renderHeaderRowOptions();
+}
+
+function renderHeaderRowOptions(){
+  const rows = curSheet().rows;
+  const sel = $("headerRowSel");
+  sel.innerHTML = rows.slice(0,30).map((r,i)=>{
+    const preview = r.filter(c=>String(c).trim()).slice(0,3).map(c=>String(c).slice(0,22)).join(" | ");
+    return `<option value="${i}">Ligne ${i+1}${preview?` — ${esc(preview)}`:""}</option>`;
+  }).join("") || `<option value="0">Ligne 1</option>`;
+  sel.value = String(state.headerRow);
+}
+
+function curSheet(){
+  return state.sheets[state.sheet] || {name:"", rows:[]};
+}
+
+/* --- détection automatique --- */
+function autoDetect(){
+  const rows = curSheet().rows;
+  if (!rows.length){ return; }
+  const isNum = v => v!=="" && v!=null && Number.isFinite(parseNum(v)) && String(v).trim()!=="" && /[0-9]/.test(String(v));
+
+  // 1) ligne d'en-tête
+  let headerRow = 0;
+  for (let i=0;i<Math.min(rows.length,25);i++){
+    const joined = rows[i].map(c=>String(c||"").toLowerCase()).join(" | ");
+    if (/\bcompte\b|account/.test(joined) && /(libell|intitul|désign|design|label|écriture)/.test(joined)){ headerRow = i; break; }
+  }
+  state.headerRow = headerRow;
+
+  const head = rows[headerRow] || [];
+  const headL = head.map(c=>String(c||"").toLowerCase().trim());
+  const body = rows.slice(headerRow+1);
+
+  let compte=-1, libelle=-1, n=-1, n1=-1;
+
+  headL.forEach((h,i)=>{
+    if (compte<0 && /compte|account|n°?\s*compte|num/.test(h)) compte = i;
+    if (libelle<0 && /(libell|intitul|désign|design|label|détail|detail)/.test(h)) libelle = i;
+    if (n1<0 && /(n\s*[-‑–]\s*1|n-1|précédent|precedent|exercice\s*préc|20\d\d\s*-\s*1|antérieur|anterior)/.test(h)) n1 = i;
+    if (n<0   && (/^(n|n\s*[-‑–]\s*0|exercice|courant|annee|année)$/.test(h) || /(montant\s*n\b|exercice\s*20\d\d)/.test(h))) n = i;
+  });
+
+  // 2) fallback : colonnes majoritairement numériques
+  const numericCols = [];
+  head.forEach((_,i)=>{
+    if (i===compte || i===libelle) return;
+    let cnt=0, tot=0;
+    body.slice(0,60).forEach(r=>{ if (r[i]!=="" && r[i]!=null){ tot++; if (isNum(r[i])) cnt++; } });
+    if (tot>0 && cnt/tot > 0.6) numericCols.push(i);
+  });
+  if (n<0 && numericCols.length) n = numericCols[0];
+  if (n1<0 && numericCols.length>1) n1 = numericCols[1];
+
+  // 3) fallback libellé : première colonne non numérique
+  if (libelle<0){
+    for (let i=0;i<head.length;i++){
+      if (i===compte || i===n || i===n1) continue;
+      let looksText = 0, tot=0;
+      body.slice(0,40).forEach(r=>{ if (r[i]!=="" && r[i]!=null){ tot++; if (!isNum(r[i])) looksText++; } });
+      if (tot>0 && looksText/tot>0.7){ libelle=i; break; }
+    }
+  }
+  // 4) fallback compte : première colonne quasi toujours présente
+  if (compte<0){
+    for (let i=0;i<head.length;i++){
+      if (i===libelle || i===n || i===n1) continue;
+      let filled=0, tot=0;
+      body.slice(0,40).forEach(r=>{ tot++; if (r[i]!=="" && r[i]!=null) filled++; });
+      if (tot>0 && filled/tot>0.85){ compte=i; break; }
+    }
+  }
+  if (compte<0 && libelle>=0 && libelle>0) compte = 0;
+  if (compte<0 && libelle<0) compte = 0;
+
+  state.mapping = {compte, libelle, n, n1};
+  renderMappingOptions();
+  status("Détection automatique terminée (feuille « " + curSheet().name + " »).", "ok");
+}
+
+function renderMappingOptions(){
+  const rows = curSheet().rows;
+  const head = rows[state.headerRow] || [];
+  const body = rows.slice(state.headerRow+1);
+  const build = (selId, value) => {
+    const sel = $(selId);
+    let html = `<option value="-1">— aucun —</option>`;
+    head.forEach((h,i)=>{
+      const label = String(h||"").trim() || (body[0] && String(body[0][i]||"").trim()) || "";
+      const preview = label ? String(label).slice(0,26) : "(vide)";
+      const tag = state.mapping && Object.values(state.mapping).includes(i) ? " ✓" : "";
+      html += `<option value="${i}">Col ${i+1}${tag} — ${esc(preview)}</option>`;
+    });
+    sel.innerHTML = html;
+    sel.value = String(value);
+  };
+  build("mapCompte", state.mapping.compte);
+  build("mapLibelle", state.mapping.libelle);
+  build("mapN", state.mapping.n);
+  build("mapN1", state.mapping.n1);
+}
+
+/* --- construction des enregistrements --- */
+function buildRecords(){
+  const rows = curSheet().rows;
+  if (!rows.length){ toast("Aucune feuille à analyser.","err"); return; }
+  const m = state.mapping;
+  if (m.compte<0 && m.libelle<0){ toast("Mapping incomplet : renseignez au moins le Compte ou le Libellé.","err"); return; }
+  const out = [];
+  const isTotalRow = s => /^(total|sous[- ]?total|totaux|solde\b|bilan\b)/i.test(String(s||"").trim());
+  for (let i=state.headerRow+1;i<rows.length;i++){
+    const r = rows[i];
+    const compte = m.compte>=0 ? r[m.compte] : "";
+    const libelle = m.libelle>=0 ? r[m.libelle] : "";
+    const n = m.n>=0 ? parseNum(r[m.n]) : 0;
+    const n1 = m.n1>=0 ? parseNum(r[m.n1]) : 0;
+    const cStr = String(compte==null?"":compte).trim();
+    const lStr = String(libelle==null?"":libelle).trim();
+    if (!cStr && !lStr) continue;
+    if (isTotalRow(lStr || cStr)) continue;                    // exclut les sous-totaux
+    if (!cStr && lStr && Math.abs(n)<1e-9 && Math.abs(n1)<1e-9) continue;
+    out.push({compte:cStr || "—", libelle:lStr || "(sans libellé)", n, n1});
+  }
+  if (!out.length){ toast("Aucune ligne exploitable détectée. Vérifiez le mapping.","err"); return; }
+  state.records = out;
+  renderRecords();
+  regenerate();
+  toast(out.length + " ligne(s) chargée(s).", "ok");
+  status(out.length + " enregistrements construits.", "ok");
+  save();
+}
+
+/* ============================================================
+   2. IMPORT PDF
+   ============================================================ */
+async function extractPdf(file){
+  if (typeof pdfjsLib === "undefined"){ toast("pdf.js non chargé (CDN inaccessible).","err"); return; }
+  status("Extraction du PDF…");
+  $("pdfStat").textContent = "extraction…";
+  try{
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({data:buf}).promise;
+    const lines = [];
+    for (let p=1;p<=pdf.numPages;p++){
+      const page = await pdf.getPage(p);
+      const tc = await page.getTextContent();
+      const buckets = {};
+      tc.items.forEach(it=>{
+        const s = (it.str||"").trim();
+        if (!s) return;
+        const y = it.transform[5];
+        const key = Math.round(y/3);
+        (buckets[key] = buckets[key] || []).push({x:it.transform[4], s});
+      });
+      Object.keys(buckets).sort((a,b)=>b-a).forEach(k=>{
+        const txt = buckets[k].sort((a,b)=>a.x-b.x).map(o=>o.s).join(" ").replace(/\s+/g," ").trim();
+        if (txt) lines.push({text:txt, target:"ignore"});
+      });
+      lines.push({text:"— fin page " + p + " —", target:"ignore", sep:true});
+    }
+    state.fileName = state.fileName || file.name;
+    state.pdf.lines = lines.filter(l=>!l.sep);
+    renderPdfLines();
+    $("pdfStat").textContent = state.pdf.lines.length + " lignes";
+    if (!state.pdf.lines.length){
+      toast("Aucun texte extractible : probablement un PDF scanné. Utilisez la saisie manuelle.","err");
+      status("PDF scanné / image — saisie manuelle requise.","warn");
+    } else {
+      toast(state.pdf.lines.length + " ligne(s) extraite(s). Affectez-les puis « Appliquer ».", "ok");
+      status("PDF importé : " + file.name, "ok");
+    }
+    save();
+  }catch(e){
+    console.error(e);
+    $("pdfStat").textContent = "erreur";
+    toast("Échec d'extraction PDF : " + e.message, "err");
+  }
+}
+
+function renderPdfLines(){
+  const box = $("pdfLines");
+  if (!state.pdf.lines.length){
+    box.innerHTML = `<div class="pdline"><span class="hint" style="margin:4px">Aucune ligne extraite.</span></div>`;
+    return;
+  }
+  const opts = [
+    ["ignore","— ignorer —"],["bilan","→ Bilan"],["resultat","→ État de résultat"],
+    ["rapport","→ Notes & Rapport"],["manuel","→ Manuel (édition)"]
+  ].map(([v,l])=>`<option value="${v}">${l}</option>`).join("");
+  box.innerHTML = state.pdf.lines.map((l,i)=>`
+    <div class="pdline">
+      <span class="idx">${i+1}</span>
+      <input type="text" data-i="${i}" value="${esc(l.text)}" ${l.sep?'readonly style="color:var(--muted)"':""}>
+      <select data-t="${i}">${opts}</select>
+    </div>`).join("");
+  box.querySelectorAll("input[type=text]").forEach(inp=>{
+    inp.addEventListener("input", ()=>{ state.pdf.lines[+inp.dataset.i].text = inp.value; });
+  });
+  box.querySelectorAll("select").forEach(sel=>{
+    sel.value = state.pdf.lines[+sel.dataset.t].target;
+    sel.addEventListener("change", ()=>{ state.pdf.lines[+sel.dataset.t].target = sel.value; });
+  });
+}
+
+/**
+ * Analyse une ligne de texte type "compte libellé montantN montantN-1".
+ * - le 1er token est toujours le compte (même numérique)
+ * - les 2 derniers tokens numériques sont les montants : avant-dernier = N, dernier = N-1
+ * - tout ce qui est entre = libellé
+ */
+function tokensToRecord(tokens){
+  if (!tokens || !tokens.length) return null;
+  const isNum = t => /\d/.test(t) && /^-?[\d]+([.,]\d+)?$/.test(String(t).replace(/[\s\u00a0]/g,""));
+  const allIdx = [];
+  tokens.forEach((t,i)=>{ if (isNum(t)) allIdx.push(i); });
+  const compte = tokens[0];
+  const nums = (allIdx[0] === 0) ? allIdx.slice(1) : allIdx;
+  if (!nums.length){
+    return {compte, libelle: tokens.slice(1).join(" ") || compte, n:0, n1:0};
+  }
+  const boundary = nums[nums.length-2] !== undefined ? nums[nums.length-2] : nums[0];
+  const libelle = tokens.slice(1, boundary).join(" ") || compte;
+  if (nums.length >= 2){
+    return {compte, libelle,
+            n:  parseNum(tokens[nums[nums.length-2]]),
+            n1: parseNum(tokens[nums[nums.length-1]])};
+  }
+  return {compte, libelle, n: parseNum(tokens[boundary]), n1: 0};
+}
+
+function applyPdfAssignments(){
+  const lines = state.pdf.lines;
+  let added=0, skipped=0, notesAdded=0, manual=[];
+  lines.forEach(l=>{
+    if (l.target==="rapport"){
+      state.meta.notes = (state.meta.notes ? state.meta.notes + "\n" : "") + l.text;
+      notesAdded++;
+    } else if (l.target==="bilan" || l.target==="resultat"){
+      const tokens = l.text.split(/\s+/).filter(Boolean);
+      const rec = tokensToRecord(tokens);
+      if (rec && rec.compte && (rec.n !== 0 || rec.n1 !== 0)){
+        state.records.push(rec);
+        added++;
+      } else {
+        skipped++;
+      }
+    } else if (l.target==="manuel"){
+      manual.push(l.text);
+    }
+  });
+  if (manual.length){
+    $("manualEntry").value = ($("manualEntry").value ? $("manualEntry").value+"\n" : "") + manual.join("\n");
+  }
+  if (notesAdded){ $("mNotes").value = state.meta.notes; }
+  state.pdf.lines.forEach(l=>{ if (l.target!=="manuel") l.target="ignore"; });
+  renderPdfLines();
+  renderRecords();
+  regenerate();
+  let msg = added + " ligne(s) ajoutée(s) aux données";
+  if (notesAdded) msg += ", " + notesAdded + " vers les notes";
+  if (skipped) msg += " · " + skipped + " ligne(s) non interprétable(s) (éditez ou saisissez manuellement)";
+  toast(msg, added||notesAdded ? "ok" : "err");
+  status("Affectations PDF appliquées.");
+}
+
+/* ============================================================
+   3. ENREGISTREMENTS (édition)
+   ============================================================ */
+function parseQuickLines(text){
+  const out = [];
+  text.split(/\r?\n/).forEach(line=>{
+    const t = line.trim();
+    if (!t) return;
+    const rec = tokensToRecord(t.split(/\s+/));
+    if (rec) out.push(rec);
+  });
+  return out;
+}
+
+function renderRecords(){
+  const tb = $("recTable").querySelector("tbody");
+  if (!state.records.length){
+    tb.innerHTML = `<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:14px">Aucune donnée. Importez un fichier ou chargez l'exemple.</td></tr>`;
+  } else {
+    tb.innerHTML = state.records.map((r,i)=>`
+      <tr>
+        <td><input data-i="${i}" data-f="compte" value="${esc(r.compte)}"></td>
+        <td><input data-i="${i}" data-f="libelle" value="${esc(r.libelle)}"></td>
+        <td class="num"><input data-i="${i}" data-f="n" value="${esc(r.n)}"></td>
+        <td class="num"><input data-i="${i}" data-f="n1" value="${esc(r.n1)}"></td>
+        <td><button class="xbtn" data-del="${i}" title="Supprimer">✕</button></td>
+      </tr>`).join("");
+  }
+  tb.querySelectorAll("input").forEach(inp=>{
+    inp.addEventListener("input", ()=>{
+      const i = +inp.dataset.i, f = inp.dataset.f;
+      state.records[i][f] = (f==="n"||f==="n1") ? parseNum(inp.value) : inp.value;
+      scheduleRegen();
+    });
+  });
+  tb.querySelectorAll("[data-del]").forEach(b=>{
+    b.addEventListener("click", ()=>{
+      state.records.splice(+b.dataset.del,1);
+      renderRecords(); regenerate(); save();
+    });
+  });
+  const sN = state.records.reduce((a,r)=>a+r.n,0);
+  const sN1 = state.records.reduce((a,r)=>a+r.n1,0);
+  $("recCount").textContent = state.records.length + " ligne(s)";
+  $("sumN").textContent = "Σ N = " + fmt(sN);
+  $("sumN1").textContent = "Σ N-1 = " + fmt(sN1);
+}
+
+/* ============================================================
+   4. RUBRIQUES
+   ============================================================ */
+function renderRules(){
+  const tb = $("ruleTable").querySelector("tbody");
+  const sections = ["ACTIF","PASSIF","CHARGES","PRODUITS"];
+  tb.innerHTML = state.rules.map((r,i)=>`
+    <tr>
+      <td><select data-i="${i}" data-f="section">${sections.map(s=>`<option ${s===r.section?"selected":""}>${s}</option>`).join("")}</select></td>
+      <td><input data-i="${i}" data-f="label" value="${esc(r.label)}"></td>
+      <td><input data-i="${i}" data-f="prefixes" value="${esc(r.prefixes)}" title="Préfixes séparés par des virgules (ex : 41,42)"></td>
+      <td style="text-align:center"><input type="checkbox" data-i="${i}" data-f="cash" ${r.cash?"checked":""} title="Compte de trésorerie (flux)"></td>
+      <td><button class="xbtn" data-rule-del="${i}">✕</button></td>
+    </tr>`).join("");
+  tb.querySelectorAll("[data-f]").forEach(el=>{
+    el.addEventListener("input", ()=>{
+      const i = +el.dataset.i, f = el.dataset.f;
+      state.rules[i][f] = f==="cash" ? el.checked : el.value;
+      scheduleRegen();
+    });
+    if (el.type==="checkbox") el.addEventListener("change", ()=>{
+      state.rules[+el.dataset.i].cash = el.checked; regenerate();
+    });
+  });
+  tb.querySelectorAll("[data-rule-del]").forEach(b=>{
+    b.addEventListener("click", ()=>{ state.rules.splice(+b.dataset.ruleDel,1); renderRules(); regenerate(); save(); });
+  });
+}
+
+function prefixesOf(rule){
+  return String(rule.prefixes||"").split(/[,\s;]+/).map(s=>s.trim()).filter(Boolean);
+}
+
+function matchRule(core, rules){
+  let best = null, bestLen = 0;
+  rules.forEach(r=>{
+    prefixesOf(r).forEach(p=>{
+      if (core.startsWith(p) && p.length > bestLen){ best = r; bestLen = p.length; }
+    });
+  });
+  return best;
+}
+
+function buildAggregates(){
+  const buckets = new Map();     // section|label -> {n,n1,cash}
+  const unclassified = {n:0, n1:0, count:0};
+  const perSection = {ACTIF:{n:0,n1:0}, PASSIF:{n:0,n1:0}, CHARGES:{n:0,n1:0}, PRODUITS:{n:0,n1:0}};
+
+  state.records.forEach(r=>{
+    const core = accountCore(r.compte);
+    const rule = matchRule(core, state.rules);
+    if (!rule){
+      unclassified.n += r.n; unclassified.n1 += r.n1; unclassified.count++;
+      return;
+    }
+    const key = rule.section + "||" + rule.label;
+    if (!buckets.has(key)) buckets.set(key, {section:rule.section, label:rule.label, n:0, n1:0, cash:!!rule.cash});
+    const b = buckets.get(key);
+    b.n += r.n; b.n1 += r.n1;
+    perSection[rule.section].n += r.n;
+    perSection[rule.section].n1 += r.n1;
+  });
+
+  const order = ["ACTIF","PASSIF","CHARGES","PRODUITS"];
+  const list = {};
+  order.forEach(s=>{
+    list[s] = [...buckets.values()].filter(b=>b.section===s)
+      .sort((a,b)=> (prefixesOf(state.rules.find(r=>r.label===a.label)||{prefixes:""}).join(",")) .localeCompare(prefixesOf(state.rules.find(r=>r.label===b.label)||{prefixes:""}).join(",")));
+  });
+
+  const resultat = {
+    n: perSection.PRODUITS.n - perSection.CHARGES.n,
+    n1: perSection.PRODUITS.n1 - perSection.CHARGES.n1
+  };
+  const ecart1 = perSection.ACTIF.n - perSection.PASSIF.n;
+  const ecart2 = perSection.ACTIF.n - (perSection.PASSIF.n + resultat.n);
+  const ok1 = Math.abs(ecart1) < 0.01;
+  const ok2 = Math.abs(ecart2) < 0.01;
+
+  return {buckets, list, perSection, resultat, unclassified, ecart1, ecart2, ok1, ok2, ok: ok1 || ok2};
+}
+
+/* ============================================================
+   5. GÉNÉRATION DU RAPPORT (single-file HTML)
+   ============================================================ */
+function reportTable(rows, labN, labN1, opts){
+  opts = opts || {};
+  if (!rows.length){
+    return `<tr><td class="muted" colspan="3">Aucune rubrique pour cette section.</td></tr>`;
+  }
+  const body = rows.map(r=>`
+    <tr>
+      <th scope="row">${esc(r.label)}</th>
+      <td class="num">${fmt(r.n)}</td>
+      <td class="num">${fmt(r.n1)}</td>
+    </tr>`).join("");
+  return `
+    <thead>
+      <tr><th>Rubrique</th><th class="num">${esc(labN)}</th><th class="num">${esc(labN1)}</th></tr>
+    </thead>
+    <tbody>${body}</tbody>`;
+}
+
+function buildReport(){
+  const m = state.meta;
+  const agg = buildAggregates();
+  const labN = m.labN || "N", labN1 = m.labN1 || "N-1";
+  const now = new Date().toLocaleString("fr-FR");
+  const has = state.records.length > 0;
+
+  const rowsActif = agg.list.ACTIF;
+  const rowsPassif = agg.list.PASSIF;
+  const rowsCharges = agg.list.CHARGES;
+  const rowsProduits = agg.list.PRODUITS;
+
+  const cashRows = agg.buckets ? [...agg.buckets.values()].filter(b=>b.cash) : [];
+  const cashTot = cashRows.reduce((a,b)=>({n:a.n+b.n, n1:a.n1+b.n1}), {n:0,n1:0});
+
+  const unc = agg.unclassified;
+  const uncHtml = unc.count ? `
+    <h3>Comptes non classés (${unc.count})</h3>
+    <table>
+      <thead><tr><th>Section</th><th class="num">${esc(labN)}</th><th class="num">${esc(labN1)}</th></tr></thead>
+      <tbody><tr><th scope="row">Hors rubriques définies</th><td class="num">${fmt(unc.n)}</td><td class="num">${fmt(unc.n1)}</td></tr></tbody>
+    </table>
+    <p class="warn">Ces comptes ne correspondent à aucun préfixe de rubrique : ajoutez une rubrique dans le panneau latéral pour les intégrer aux totaux.</p>` : "";
+
+  const balanceLine = agg.ok
+    ? `<p class="ok">✔ Équilibre vérifié : Actif = Passif${agg.ok1?"":" (après intégration du résultat de l'exercice)"}.</p>`
+    : `<p class="ko">✘ Déséquilibre : écart de ${fmt(Math.abs(agg.ecart2))} entre l'Actif et le Passif augmenté du résultat.</p>`;
+
+  const notesText = m.notes
+    ? `<div class="notes">${esc(m.notes).replace(/\n/g,"<br>")}</div>`
+    : `<p class="muted">Aucune note renseignée.</p>`;
+
+  const rulesHtml = state.rules.map(r=>`
+    <tr><td>${esc(r.section)}</td><td>${esc(r.label)}</td><td class="mono">${esc(r.prefixes)}</td><td>${r.cash?"Oui":"—"}</td></tr>`).join("");
+
+  const sommaire = [
+    ["couverture","Couverture"],["sommaire","Sommaire"],["presentation","Présentation"],
+    ["bilan","Bilan"],["resultat","État de résultat"],["tresorerie","Flux de trésorerie"],["notes","Notes & Rapport"]
+  ].map(([id,label],i)=>`<li><a href="#" data-goto="${id}">${String(i+1).padStart(2,"0")} — ${label}</a></li>`).join("");
+
+  const tabs = [
+    ["couverture","Couverture"],["sommaire","Sommaire"],["presentation","Présentation"],
+    ["bilan","Bilan"],["resultat","État de résultat"],["tresorerie","Flux de trésorerie"],["notes","Notes & Rapport"]
+  ].map(([id,label],i)=>`<button class="rtab${i===0?" active":""}" data-tab="${id}">${label}</button>`).join("");
+
+  const title = (m.societe || "Rapport financier") + (m.periode ? " — " + m.periode : "");
+
+  return `<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<style>
+  :root{--ink:#16202f;--soft:#5b6b84;--line:#d9e0ea;--brand:#1f4e9c;--bg:#fff;--ok:#12805c;--ko:#c0392b;}
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font:14px/1.55 "Segoe UI",Roboto,-apple-system,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);}
+  .wrap{max-width:900px;margin:0 auto;padding:26px 30px 60px}
+  @page{size:A4;margin:16mm 14mm}
+
+  /* onglets */
+  .rtabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:2px solid var(--brand);margin:14px 0 22px;padding-bottom:0}
+  .rtab{background:#eef2f8;border:1px solid var(--line);border-bottom:0;border-radius:7px 7px 0 0;
+        padding:8px 13px;cursor:pointer;font-size:13px;font-weight:600;color:var(--soft)}
+  .rtab.active{background:var(--brand);border-color:var(--brand);color:#fff}
+  .rpanel{display:none}
+  .rpanel.active{display:block}
+
+  h1{font-size:26px;margin:0 0 6px;color:var(--brand);letter-spacing:.3px}
+  h2{font-size:19px;margin:26px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--line);color:var(--brand)}
+  h3{font-size:15px;margin:20px 0 8px}
+  p{margin:8px 0}
+  .muted{color:var(--soft)}
+  .mono{font-family:Consolas,"SF Mono",Menlo,monospace;font-size:12.5px}
+
+  /* couverture */
+  .cover{border:1px solid var(--line);border-top:6px solid var(--brand);border-radius:10px;padding:34px 32px;margin-top:8px;background:linear-gradient(180deg,#f7f9fc,#fff)}
+  .cover .org{font-size:13px;letter-spacing:2.4px;text-transform:uppercase;color:var(--soft)}
+  .cover h1{font-size:32px;margin:10px 0 4px}
+  .cover .sub{font-size:17px;color:var(--ink);font-weight:600}
+  .cover .meta{margin-top:24px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .cover .meta div{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fff}
+  .cover .meta span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--soft)}
+  .cover .meta b{font-size:15px}
+
+  /* sommaire */
+  ol.toc{list-style:none;padding:0;margin:10px 0}
+  ol.toc li{border-bottom:1px dotted var(--line);padding:9px 4px}
+  ol.toc a{color:var(--ink);text-decoration:none;font-weight:600}
+  ol.toc a:hover{color:var(--brand)}
+  ol.toc a::after{content:" ›";color:var(--soft)}
+
+  /* tableaux */
+  table{width:100%;border-collapse:collapse;margin:8px 0 16px;font-size:13.2px}
+  thead th{background:#eef2f8;border-top:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);
+           padding:8px 10px;text-align:left;font-size:12.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--soft)}
+  tbody th{font-weight:500;text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+  tbody td{padding:7px 10px;border-bottom:1px solid var(--line)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;font-family:Consolas,"SF Mono",Menlo,monospace}
+  tr.total th,tr.total td{font-weight:800;background:#f2f5fa;border-top:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink)}
+  tr.grand th,tr.grand td{font-weight:800;background:#e7edf7;font-size:14.5px;border-top:2px solid var(--brand);border-bottom:2px solid var(--brand)}
+  tr.resultat th,tr.resultat td{background:#eaf6f1;color:#0f5c43;font-weight:800}
+
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
+  .card{border:1px solid var(--line);border-radius:9px;padding:12px 14px;background:#f9fbfe}
+  .card span{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--soft)}
+  .card b{font-size:19px;font-variant-numeric:tabular-nums}
+  .card i{font-style:normal;font-size:12px;color:var(--soft)}
+
+  p.ok{color:var(--ok);font-weight:700;background:#eaf7f2;border-left:4px solid var(--ok);padding:9px 12px;border-radius:0 6px 6px 0}
+  p.ko{color:var(--ko);font-weight:700;background:#fdeeed;border-left:4px solid var(--ko);padding:9px 12px;border-radius:0 6px 6px 0}
+  p.warn{color:#8a5a00;background:#fff7e6;border-left:4px solid #e0a800;padding:9px 12px;border-radius:0 6px 6px 0;font-size:13px}
+  .notes{white-space:normal;border:1px solid var(--line);border-radius:8px;padding:14px 16px;background:#fbfcfe}
+  .foot{margin-top:34px;padding-top:12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--soft);
+        display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .printbtn{background:var(--brand);color:#fff;border:0;border-radius:7px;padding:9px 16px;cursor:pointer;font-weight:600;margin-top:14px}
+  .pagebreak{page-break-before:always}
+
+  /* impression A4 / PDF */
+  @media print{
+    body{background:#fff;font-size:11.5px}
+    .wrap{max-width:none;margin:0;padding:0}
+    .rtabs,.printbtn{display:none !important}
+    .rpanel{display:block !important}
+    .rpanel + .rpanel{page-break-before:always}
+    table,.card,.cover,.notes{page-break-inside:avoid}
+    thead{display:table-header-group}
+    h2{page-break-after:avoid}
+    a{color:inherit;text-decoration:none}
+    .foot{position:fixed;bottom:0;left:0;right:0}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="rtabs">${tabs}</nav>
+
+  <!-- COUVERTURE -->
+  <section class="rpanel active" id="p-couverture">
+    <div class="cover">
+      <div class="org">États financiers</div>
+      <h1>${esc(m.societe || "Rapport financier")}</h1>
+      <div class="sub">${esc(m.periode || "")}</div>
+      <p class="muted">Bilan, état de résultat et flux de trésorerie — document autonome généré automatiquement.</p>
+      <div class="meta">
+        <div><span>Période</span><b>${esc(m.periode || "—")}</b></div>
+        <div><span>Comparatif</span><b>${esc(labN)} vs ${esc(labN1)}</b></div>
+        <div><span>Devise</span><b>${esc(m.devise || "—")}</b></div>
+        <div><span>Lignes de données</span><b>${state.records.length}</b></div>
+        <div><span>Rubriques</span><b>${state.rules.length}</b></div>
+        <div><span>Équilibre</span><b>${agg.ok ? "OK" : "À vérifier"}</b></div>
+      </div>
+      <button class="printbtn" onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button>
+    </div>
+    ${balanceLine}
+  </section>
+
+  <!-- SOMMAIRE -->
+  <section class="rpanel" id="p-sommaire">
+    <h2>Sommaire</h2>
+    <ol class="toc">${sommaire}</ol>
+    <p class="muted">Document composé de ${state.records.length} ligne(s) de données agrégées en ${state.rules.length} rubrique(s).</p>
+  </section>
+
+  <!-- PRÉSENTATION -->
+  <section class="rpanel" id="p-presentation">
+    <h2>Présentation</h2>
+    <p>${esc(m.presentation || "").replace(/\n/g,"<br>") || "<span class='muted'>Aucune présentation.</span>"}</p>
+    <div class="cards">
+      <div class="card"><span>Total Actif</span><b>${fmt(agg.perSection.ACTIF.n)}</b><i>${esc(labN1)} : ${fmt(agg.perSection.ACTIF.n1)}</i></div>
+      <div class="card"><span>Total Passif</span><b>${fmt(agg.perSection.PASSIF.n)}</b><i>${esc(labN1)} : ${fmt(agg.perSection.PASSIF.n1)}</i></div>
+      <div class="card"><span>Résultat d'exploitation</span><b>${fmt(agg.resultat.n)}</b><i>${esc(labN1)} : ${fmt(agg.resultat.n1)}</i></div>
+      <div class="card"><span>Produits</span><b>${fmt(agg.perSection.PRODUITS.n)}</b><i>${esc(labN1)} : ${fmt(agg.perSection.PRODUITS.n1)}</i></div>
+      <div class="card"><span>Charges</span><b>${fmt(agg.perSection.CHARGES.n)}</b><i>${esc(labN1)} : ${fmt(agg.perSection.CHARGES.n1)}</i></div>
+      <div class="card"><span>Trésorerie nette</span><b>${fmt(cashTot.n)}</b><i>${esc(labN1)} : ${fmt(cashTot.n1)}</i></div>
+    </div>
+    ${balanceLine}
+  </section>
+
+  <!-- BILAN -->
+  <section class="rpanel" id="p-bilan">
+    <h2>Bilan — Actif</h2>
+    <table>
+      ${reportTable(rowsActif, labN, labN1)}
+      <tfoot>
+        <tr class="grand"><th scope="row">TOTAL ACTIF</th><td class="num">${fmt(agg.perSection.ACTIF.n)}</td><td class="num">${fmt(agg.perSection.ACTIF.n1)}</td></tr>
+      </tfoot>
+    </table>
+
+    <h2>Bilan — Passif</h2>
+    <table>
+      ${reportTable(rowsPassif, labN, labN1)}
+      <tfoot>
+        <tr class="resultat"><th scope="row">Résultat de l'exercice</th><td class="num">${fmt(agg.resultat.n)}</td><td class="num">${fmt(agg.resultat.n1)}</td></tr>
+        <tr class="grand"><th scope="row">TOTAL PASSIF</th><td class="num">${fmt(agg.perSection.PASSIF.n + agg.resultat.n)}</td><td class="num">${fmt(agg.perSection.PASSIF.n1 + agg.resultat.n1)}</td></tr>
+      </tfoot>
+    </table>
+    ${balanceLine}
+    ${uncHtml}
+    ${!has ? `<p class="warn">Aucune donnée importée : utilisez le panneau latéral pour importer un fichier Excel/CSV ou un PDF.</p>` : ""}
+  </section>
+
+  <!-- ÉTAT DE RÉSULTAT -->
+  <section class="rpanel" id="p-resultat">
+    <h2>État de résultat</h2>
+    <table>
+      <thead><tr><th>Charges</th><th class="num">${esc(labN)}</th><th class="num">${esc(labN1)}</th></tr></thead>
+      <tbody>${rowsCharges.length ? rowsCharges.map(r=>`<tr><th scope="row">${esc(r.label)}</th><td class="num">${fmt(r.n)}</td><td class="num">${fmt(r.n1)}</td></tr>`).join("") : `<tr><td colspan="3" class="muted">Aucune rubrique de charges.</td></tr>`}</tbody>
+      <tfoot><tr class="total"><th scope="row">Total charges</th><td class="num">${fmt(agg.perSection.CHARGES.n)}</td><td class="num">${fmt(agg.perSection.CHARGES.n1)}</td></tr></tfoot>
+    </table>
+
+    <table>
+      <thead><tr><th>Produits</th><th class="num">${esc(labN)}</th><th class="num">${esc(labN1)}</th></tr></thead>
+      <tbody>${rowsProduits.length ? rowsProduits.map(r=>`<tr><th scope="row">${esc(r.label)}</th><td class="num">${fmt(r.n)}</td><td class="num">${fmt(r.n1)}</td></tr>`).join("") : `<tr><td colspan="3" class="muted">Aucune rubrique de produits.</td></tr>`}</tbody>
+      <tfoot><tr class="total"><th scope="row">Total produits</th><td class="num">${fmt(agg.perSection.PRODUITS.n)}</td><td class="num">${fmt(agg.perSection.PRODUITS.n1)}</td></tr></tfoot>
+    </table>
+
+    <table>
+      <tbody>
+        <tr class="resultat"><th scope="row">RÉSULTAT DE L'EXERCICE (Produits − Charges)</th><td class="num">${fmt(agg.resultat.n)}</td><td class="num">${fmt(agg.resultat.n1)}</td></tr>
+      </tbody>
+    </table>
+    ${agg.resultat.n >= 0 ? `<p class="ok">✔ Résultat positif de ${fmt(agg.resultat.n)} ${esc(m.devise||"")}.</p>` : `<p class="ko">✘ Résultat déficitaire de ${fmt(Math.abs(agg.resultat.n))} ${esc(m.devise||"")}.</p>`}
+  </section>
+
+  <!-- FLUX DE TRÉSORERIE -->
+  <section class="rpanel" id="p-tresorerie">
+    <h2>Flux de trésorerie — variation des comptes de trésorerie</h2>
+    <table>
+      ${cashRows.length ? reportTable(cashRows, labN, labN1) : `<tbody><tr><td colspan="3" class="muted">Aucun compte de trésorerie identifié (cochez 💰 sur une rubrique).</td></tr></tbody>`}
+      <tfoot>
+        <tr class="grand"><th scope="row">SOLDE DE TRÉSORERIE</th><td class="num">${fmt(cashTot.n)}</td><td class="num">${fmt(cashTot.n1)}</td></tr>
+        <tr class="total"><th scope="row">Variation sur l'exercice (${esc(labN)} − ${esc(labN1)})</th><td class="num">${fmt(cashTot.n - cashTot.n1)}</td><td class="num">—</td></tr>
+      </tfoot>
+    </table>
+    <p class="muted">Méthode : variation des soldes de trésorerie entre l'exercice ${esc(labN)} et ${esc(labN1)}, agrégée par rubrique de trésorerie (caisse, banques, VMP).</p>
+    ${uncHtml ? "" : ""}
+  </section>
+
+  <!-- NOTES & RAPPORT -->
+  <section class="rpanel" id="p-notes">
+    <h2>Notes &amp; rapport</h2>
+    <h3>1. Méthodologie de classement</h3>
+    <table>
+      <thead><tr><th>Section</th><th>Rubrique</th><th>Préfixes de comptes</th><th>Trésorerie</th></tr></thead>
+      <tbody>${rulesHtml}</tbody>
+    </table>
+    <h3>2. Notes de l'entité</h3>
+    ${notesText}
+    <h3>3. Contrôles automatiques</h3>
+    <table>
+      <tbody>
+        <tr><th scope="row">Total Actif (${esc(labN)})</th><td class="num">${fmt(agg.perSection.ACTIF.n)}</td></tr>
+        <tr><th scope="row">Total Passif hors résultat (${esc(labN)})</th><td class="num">${fmt(agg.perSection.PASSIF.n)}</td></tr>
+        <tr><th scope="row">Résultat de l'exercice</th><td class="num">${fmt(agg.resultat.n)}</td></tr>
+        <tr class="total"><th scope="row">Écart Actif − (Passif + Résultat)</th><td class="num">${fmt(agg.ecart2)}</td></tr>
+        ${unc.count ? `<tr><th scope="row">Comptes non classés</th><td class="num">${unc.count} ligne(s)</td></tr>` : ""}
+      </tbody>
+    </table>
+    ${balanceLine}
+    <p class="muted">Document généré le ${esc(now)} à partir de ${esc(state.fileName || "données saisies manuellement")}.</p>
+    <button class="printbtn" onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button>
+  </section>
+
+  <div class="foot">
+    <span>${esc(m.societe || "Rapport financier")} — ${esc(m.periode || "")}</span>
+    <span>Document généré automatiquement · ${esc(now)}</span>
+  </div>
+</div>
+
+<script>
+(function(){
+  var tabs = document.querySelectorAll(".rtab");
+  function show(id){
+    document.querySelectorAll(".rpanel").forEach(function(p){ p.classList.toggle("active", p.id === "p-" + id); });
+    tabs.forEach(function(b){ b.classList.toggle("active", b.dataset.tab === id); });
+    window.scrollTo(0,0);
+  }
+  tabs.forEach(function(b){ b.addEventListener("click", function(){ show(b.dataset.tab); }); });
+  document.querySelectorAll("[data-goto]").forEach(function(a){
+    a.addEventListener("click", function(e){ e.preventDefault(); show(a.getAttribute("data-goto")); });
+  });
+  show("couverture");
+})();
+<\/script>
+</body>
+</html>`;
+}
+
+/* ============================================================
+   6. SYNCHRO APERÇU / RAW
+   ============================================================ */
+let regenTimer = null;
+function scheduleRegen(){ clearTimeout(regenTimer); regenTimer = setTimeout(regenerate, 350); }
+
+function regenerate(){
+  state.generatedHtml = buildReport();
+  if (!state.manualRaw){
+    state.reportHtml = state.generatedHtml;
+    $("rawEditor").value = state.reportHtml;
+    $("previewFrame").srcdoc = state.reportHtml;
+  }
+  updateBalancePanel();
+  updateStatus();
+  save();
+}
+
+function updateBalancePanel(){
+  const agg = buildAggregates();
+  $("bActif").textContent = fmt(agg.perSection.ACTIF.n);
+  $("bPassif").textContent = fmt(agg.perSection.PASSIF.n);
+  $("bResultat").textContent = fmt(agg.resultat.n);
+  $("bEcart").textContent = fmt(agg.ecart1);
+  $("bEcart2").textContent = fmt(agg.ecart2);
+  const badge = $("bBadge");
+  if (!state.records.length){ badge.className = "badge neutral"; badge.textContent = "En attente de données"; }
+  else if (agg.ok1){ badge.className = "badge ok"; badge.textContent = "✔ Actif = Passif"; }
+  else if (agg.ok2){ badge.className = "badge ok"; badge.textContent = "✔ Équilibré avec le résultat"; }
+  else { badge.className = "badge ko"; badge.textContent = "✘ Écart de " + fmt(Math.abs(agg.ecart2)); }
+}
+
+function updateStatus(){
+  const bytes = new Blob([state.reportHtml]).size;
+  $("stRaw").textContent = (state.manualRaw ? "● Code édité manuellement — " : "● Code synchronisé — ") +
+    (bytes/1024).toFixed(1) + " Ko · " + state.reportHtml.split("\n").length + " lignes";
+  const agg = buildAggregates();
+  $("stStats").textContent = state.records.length + " lignes · " + state.rules.length + " rubriques · " +
+    (agg.ok ? "équilibre OK" : "équilibre à corriger");
+  $("periodEcho").textContent = state.meta.labN;
+  $("prevEcho").textContent = state.meta.labN1;
+}
+
+function switchView(which){
+  const raw = which === "raw";
+  $("viewRaw").classList.toggle("hidden", !raw);
+  $("viewPreview").classList.toggle("hidden", raw);
+  $("tabRaw").classList.toggle("active", raw);
+  $("tabPreview").classList.toggle("active", !raw);
+}
+
+function applyRaw(){
+  const val = $("rawEditor").value;
+  if (!val.trim()){ toast("L'éditeur est vide.","err"); return; }
+  state.reportHtml = val;
+  state.manualRaw = true;
+  $("previewFrame").srcdoc = val;
+  switchView("preview");
+  updateStatus();
+  toast("Code HTML appliqué à l'aperçu.", "ok");
+  status("Raw appliqué manuellement.");
+}
+
+/* ============================================================
+   7. EXPORT
+   ============================================================ */
+async function copyRaw(){
+  const txt = $("rawEditor").value;
+  try{
+    await navigator.clipboard.writeText(txt);
+    toast("Code HTML copié dans le presse-papiers.", "ok");
+  }catch(e){
+    const ta = $("rawEditor");
+    ta.focus(); ta.select();
+    try{ document.execCommand("copy"); toast("Code HTML copié.", "ok"); }
+    catch(err){ toast("Copie impossible : sélectionnez manuellement (Ctrl+C).","err"); }
+  }
+}
+
+function downloadHtml(){
+  const html = state.reportHtml || state.generatedHtml;
+  const name = (state.meta.societe || "rapport-financier")
+    .toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  const blob = new Blob([html], {type:"text/html;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = (name || "rapport") + "-" + new Date().toISOString().slice(0,10) + ".html";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  toast("Fichier " + a.download + " téléchargé.", "ok");
+}
+
+function printReport(){
+  switchView("preview");
+  const w = $("previewFrame").contentWindow;
+  if (w){ setTimeout(()=>w.print(), 150); }
+}
+
+/* ============================================================
+   8. PERSISTANCE (localStorage)
+   ============================================================ */
+const LS_KEY = "rfs-state-v1";
+function save(){
+  try{
+    localStorage.setItem(LS_KEY, JSON.stringify({
+      meta:state.meta, rules:state.rules, records:state.records,
+      mapping:state.mapping, headerRow:state.headerRow, sheet:state.sheet,
+      sheets:state.sheets, fileName:state.fileName, pdfLines:state.pdf.lines
+    }));
+  }catch(e){ /* quota / mode privé : ignore */ }
+}
+function load(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return false;
+    const d = JSON.parse(raw);
+    if (d.meta) Object.assign(state.meta, d.meta);
+    if (Array.isArray(d.rules) && d.rules.length) state.rules = d.rules;
+    if (Array.isArray(d.records)) state.records = d.records;
+    if (d.mapping) state.mapping = d.mapping;
+    if (typeof d.headerRow === "number") state.headerRow = d.headerRow;
+    if (Array.isArray(d.sheets) && d.sheets.length){ state.sheets = d.sheets; state.fileName = d.fileName||""; state.sheet = d.sheet||0; }
+    if (Array.isArray(d.pdfLines)) state.pdf.lines = d.pdfLines;
+    return true;
+  }catch(e){ return false; }
+}
+
+/* ============================================================
+   9. EXEMPLE DE DONNÉES
+   ============================================================ */
+function loadDemo(){
+  state.fileName = "exemple-balance.xlsx";
+  state.records = [
+    {compte:"218300", libelle:"Immobilisations corporelles", n:250000, n1:240000},
+    {compte:"280000", libelle:"Immobilisations financières", n:0,      n1:0},
+    {compte:"310000", libelle:"Matières premières",          n:80000,  n1:75000},
+    {compte:"411000", libelle:"Clients",                     n:120000, n1:110000},
+    {compte:"445660", libelle:"État — crédits d'impôt",      n:40000,  n1:30000},
+    {compte:"512000", libelle:"Banque — comptes courants",   n:60000,  n1:55000},
+    {compte:"101000", libelle:"Capital social",              n:200000, n1:195000},
+    {compte:"164000", libelle:"Emprunts auprès des établissements", n:100000, n1:100000},
+    {compte:"401000", libelle:"Fournisseurs",                n:90000,  n1:85000},
+    {compte:"601000", libelle:"Achats de matières premières", n:190000, n1:185000},
+    {compte:"613000", libelle:"Locations",                   n:48000,  n1:46000},
+    {compte:"622600", libelle:"Honoraires",                  n:36000,  n1:34000},
+    {compte:"641000", libelle:"Rémunérations du personnel",  n:46000,  n1:45000},
+    {compte:"701000", libelle:"Ventes de marchandises",      n:340000, n1:330000},
+    {compte:"706000", libelle:"Prestations de services",     n:60000,  n1:50000}
+  ];
+  state.meta.societe = "Société Exemple S.A.R.L.";
+  state.meta.periode = "Exercice 2025";
+  state.meta.devise = "MAD";
+  state.meta.labN = "2025"; state.meta.labN1 = "2024";
+  state.meta.notes = "Le présent exercice est consolidé sur la base des balances générales fournies par la direction.\nLes comptes de trésorerie incluent les comptes bancaires et la caisse.";
+  renderMeta(); renderRecords();
+  regenerate();
+  toast("Jeu d'exemple chargé (équilibré).", "ok");
+}
+
+/* ============================================================
+   10. ÉVÉNEMENTS
+   ============================================================ */
+function renderMeta(){
+  $("mSociete").value = state.meta.societe;
+  $("mPeriode").value = state.meta.periode;
+  $("mDevise").value = state.meta.devise;
+  $("mLabN").value = state.meta.labN;
+  $("mLabN1").value = state.meta.labN1;
+  $("mPresentation").value = state.meta.presentation;
+  $("mNotes").value = state.meta.notes;
+}
+
+function bindMeta(id, key){
+  $(id).addEventListener("input", e=>{ state.meta[key] = e.target.value; scheduleRegen(); });
+}
+["mSociete|societe","mPeriode|periode","mDevise|devise","mLabN|labN","mLabN1|labN1","mPresentation|presentation","mNotes|notes"]
+  .forEach(pair=>{ const [id,key] = pair.split("|"); bindMeta(id,key); });
+
+$("fileExcel").addEventListener("change", e=>{ if (e.target.files[0]) importExcel(e.target.files[0]); e.target.value=""; });
+$("filePdf").addEventListener("change", e=>{ if (e.target.files[0]) extractPdf(e.target.files[0]); e.target.value=""; });
+
+$("sheetSel").addEventListener("change", e=>{
+  state.sheet = +e.target.value;
+  renderHeaderRowOptions(); autoDetect();
+});
+$("headerRowSel").addEventListener("change", e=>{ state.headerRow = +e.target.value; renderMappingOptions(); });
+$("btnAuto").addEventListener("click", ()=>{ autoDetect(); renderHeaderRowOptions(); });
+$("btnBuild").addEventListener("click", buildRecords);
+
+["mapCompte|compte","mapLibelle|libelle","mapN|n","mapN1|n1"].forEach(p=>{
+  const [id,key] = p.split("|");
+  $(id).addEventListener("change", e=>{ state.mapping[key] = +e.target.value; });
+});
+
+$("btnAddRule").addEventListener("click", ()=>{
+  state.rules.push({section:"ACTIF", label:"Nouvelle rubrique", prefixes:"", cash:false});
+  renderRules(); regenerate();
+});
+$("btnResetRules").addEventListener("click", ()=>{
+  state.rules = JSON.parse(JSON.stringify(DEFAULT_RULES));
+  renderRules(); regenerate(); toast("Rubriques réinitialisées.","ok");
+});
+
+$("btnQuickAdd").addEventListener("click", ()=>{
+  const txt = $("quickAdd").value;
+  if (!txt.trim()){ toast("Collez d'abord des lignes.","err"); return; }
+  const add = parseQuickLines(txt);
+  state.records = state.records.concat(add);
+  $("quickAdd").value = "";
+  renderRecords(); regenerate();
+  toast(add.length + " ligne(s) ajoutée(s).", "ok");
+});
+
+$("btnManualAdd").addEventListener("click", ()=>{
+  const txt = $("manualEntry").value;
+  if (!txt.trim()){ toast("Saisissez des lignes.","err"); return; }
+  const add = parseQuickLines(txt);
+  state.records = state.records.concat(add);
+  $("manualEntry").value = "";
+  renderRecords(); regenerate();
+  toast(add.length + " ligne(s) ajoutée(s) manuellement.", "ok");
+});
+
+$("btnClearRec").addEventListener("click", ()=>{
+  if (!state.records.length) return;
+  if (!confirm("Effacer toutes les lignes de données ?")) return;
+  state.records = []; renderRecords(); regenerate();
+});
+
+$("btnPdfExtract").addEventListener("click", ()=>{
+  const inp = $("filePdf");
+  if (!inp.files || !inp.files[0]){ toast("Choisissez d'abord un fichier PDF.","err"); return; }
+  extractPdf(inp.files[0]);
+});
+$("btnPdfApply").addEventListener("click", applyPdfAssignments);
+$("btnPdfAll").addEventListener("click", ()=>{
+  state.pdf.lines.forEach(l=>{ if (!l.sep) l.target = "rapport"; });
+  renderPdfLines(); toast("Toutes les lignes sont affectées aux notes du rapport.","ok");
+});
+
+$("btnDemo").addEventListener("click", loadDemo);
+$("btnGenerate").addEventListener("click", ()=>{ state.manualRaw = false; regenerate(); toast("Rapport régénéré.","ok"); });
+$("btnPrint").addEventListener("click", printReport);
+$("btnCopy").addEventListener("click", copyRaw);
+$("btnDownload").addEventListener("click", downloadHtml);
+$("btnApplyRaw").addEventListener("click", applyRaw);
+$("btnRegen").addEventListener("click", ()=>{
+  state.manualRaw = false; regenerate(); switchView("preview");
+  toast("Code régénéré depuis les données.","ok");
+});
+$("tabPreview").addEventListener("click", ()=>switchView("preview"));
+$("tabRaw").addEventListener("click", ()=>switchView("raw"));
+$("rawEditor").addEventListener("input", ()=>{ state.manualRaw = true; updateStatus(); });
+
+/* ---------- amorçage ---------- */
+(function init(){
+  const restored = load();
+  renderSheetOptions();
+  renderMappingOptions();
+  renderRecords();
+  renderRules();
+  renderMeta();
+  renderPdfLines();
+  if (state.sheets.length){ $("fileName").textContent = state.fileName || "session restaurée"; }
+  regenerate();
+  if (restored && state.records.length){
+    status("Session précédente restaurée (" + state.records.length + " lignes).", "ok");
+  } else {
+    status("Prêt — importez un Excel/CSV ou un PDF, ou chargez l'exemple.");
+  }
+})();
+</script>
+</body>
+</html>
