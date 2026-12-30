@@ -335,6 +335,7 @@
               <button class="btn sm primary" id="btnPdfPages">➕ Ajouter les pages cochées</button>
             </div>
             <div class="hint" id="pdfPagesHint">Aucun PDF chargé.</div>
+            <div class="hint" id="pdfUncertain" style="color:var(--warn);font-weight:600"></div>
           </div>
 
           <div class="hint" style="margin-top:12px">Affectation ligne par ligne (optionnelle) :</div>
@@ -1047,29 +1048,116 @@ function normTxt(s){
   return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 }
 
-/* {1: "bilan", 3: "resultat", ...} — "" = page hors de ces 4 sections */
-function classifyPdfPages(){
-  const out = {};
-  const texts = state.pdf.pageTexts || [];
+/* ----- détection automatique des sections, sans numéros de pages fixes -----
+   Titres reconnus en début de ligne (plusieurs formulations par section),
+   quelle que soit la mise en page. Résultat :
+   { assign:{page:tabId}, sections:{page:section}, uncertain:[pages],
+     cover:[pages], out:[pages] }
+   - definite : titre seul dans les 12 premières lignes → page intégrée
+   - continuation : aucun titre, mais suite directe de la section précédente
+   - uncertain : doute (plusieurs titres, titre trop bas, aucune section
+     en cours, texte illisible) → JAMAIS classée à tort : la page est
+     signalée à l'utilisateur, qui la coche à la main dans les vignettes
+   - cover : page de garde → jamais intégrée (la couverture est générée
+     par l'application)
+   - out : hors des sections demandées (ex. variations des capitaux)      */
+const SECTION_TAB = {bilan:"bilan", resultat:"resultat", tresorerie:"tresorerie", notes:"notes", rapport:"notes"};
+const SECTION_PATTERNS = [
+  ["tresorerie", /^(etat des flux|flux de tresorerie|tableau des flux|etat des variations de tresorerie)\b/],
+  ["resultat",    /^(etat de resultat|etat du resultat|compte de resultat|etat des produits et charges)\b/],
+  ["notes",       /^(notes aux etats|notes?\s+n[°o]\b|notes?\s*[0-9]{1,3}\s*:|annexe\s+[0-9])/],
+  ["rapport",     /^(rapport\s+(du|de|des|sur|annuel|d[' ])|rapport\s*$)/],
+  ["bilan",       /^bilan\s*(\(.*\))?\s*:?\s*$|^bilan[- ]?(actif|passif)\b|^bilan\s*:/]
+];
+const OUT_PATTERNS = [/^(etat des variations|variations des capitaux|tableau de variations|etat de variations)\b/];
+const COVER_PATTERNS = [/^etats financiers de\b/, /exercice clos le\b/];
+
+function classifyPdfPagesDetailed(texts){
+  const assign = {}, sections = {}, uncertain = [], cover = [], out = [];
   let current = "";
-  texts.forEach((txt, idx)=>{
+  (texts || []).forEach((txt, idx)=>{
     const page = idx + 1;
-    const lines = normTxt(txt).split("\n").map(s=>s.trim()).filter(Boolean).slice(0, 6);
-    const has = re => lines.some(l=>re.test(l));
-    /* page de garde (« États financiers de l'exercice clos le… ») : ni Bilan,
-       ni aucune des 4 sections — elle ne doit pas être récupérée par le mot
-       « Bilan » qui peut y figurer dans le titre */
-    if (has(/^etats financiers de\b/)) current = "";
-    else if (has(/^(etat des flux|flux de tresorerie)\b/)) current = "tresorerie";
-    else if (has(/^(etat de resultat|etat du resultat)\b/)) current = "resultat";
-    else if (has(/^notes aux etats\b/) || has(/^notes?\s+n[°o]/) || has(/^notes?\s+[0-9]{1,2}\s*:/)) current = "notes";
-    else if (has(/^rapport (du|de|des|sur)\b/)) current = "notes";
-    else if (has(/^(etat des variations|variations des capitaux|tableau de variations)\b/)) current = "";
-    else if (has(/^bilan\s*(\(.*\))?\s*$/)) current = "bilan";
-    /* sinon : continuation de la section précédente (page suivante d'un même état) */
-    if (current) out[page] = current;
+    const raw = String(txt || "");
+    const lines = normTxt(raw).split("\n").map(s=>s.trim()).filter(Boolean).slice(0, 12);
+    if (!raw.trim().length){ uncertain.push(page); return; }      // illisible (OCR impossible) : on signale
+    const hasIn = (arr, re) => arr.some(l=>re.test(l));
+    const isCover = hasIn(lines, COVER_PATTERNS[0]) || hasIn(lines, COVER_PATTERNS[1]);
+    /* titres de sections présents dans l'en-tête de la page (1re occurrence) */
+    const found = new Map();
+    SECTION_PATTERNS.forEach(([sec, re])=>{
+      const i = lines.findIndex(l=>re.test(l));
+      if (i >= 0) found.set(sec, i);
+    });
+    /* page de garde : jamais extraite (la couverture est créée par l'app).
+       Cas réel (OUTIMAK p.1) : la couverture liste « Bilan / État de Résultat /
+       État de Flux » dans son titre → plusieurs sections vues, mais aucun
+       titre dans les 4 premières lignes : c'est une page de garde, pas un
+       sommaire douteux. Un vrai bilan en page 1 a son titre en haut. */
+    if (isCover && idx === 0 && ![...found.values()].some(i=>i <= 3)){
+      cover.push(page); current = ""; return;
+    }
+    if (idx === 0 && !found.size && hasIn(lines.slice(0,4), /^etats financiers\b/)){ cover.push(page); return; }
+    if (!found.size && OUT_PATTERNS.some(re=>hasIn(lines, re))){ out.push(page); current = ""; return; }
+    if (found.size > 1){ uncertain.push(page); return; }          // sommaire ou page mixte : doute → signalé
+    if (found.size === 1){
+      const [sec, lineIdx] = [...found.entries()][0];
+      if (lineIdx > 7){ uncertain.push(page); return; }           // titre trop bas : probablement un sommaire
+      current = sec; sections[page] = sec; assign[page] = SECTION_TAB[sec]; return;
+    }
+    /* aucun titre : continuation de la section précédente, sinon doute */
+    if (current){ sections[page] = current; assign[page] = SECTION_TAB[current]; }
+    else uncertain.push(page);
   });
-  return out;
+  return {assign, sections, uncertain, cover, out};
+}
+
+function classifyPdfPages(){
+  return classifyPdfPagesDetailed(state.pdf.pageTexts || []).assign;
+}
+
+/* ----- OCR (PDF scannés) : Tesseract.js chargé à la demande, uniquement
+   pour lire le texte qui sert à CLASSER les pages — l'affichage reste
+   l'image de la page originale, jamais le texte OCR                  ----- */
+let _tesseractPromise = null;
+function loadTesseract(){
+  if (typeof window !== "undefined" && window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (_tesseractPromise) return _tesseractPromise;
+  if (typeof document === "undefined" || !document.head || !document.createElement){
+    return Promise.reject(new Error("OCR indisponible"));
+  }
+  _tesseractPromise = new Promise((resolve, reject)=>{
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    const timer = setTimeout(()=>reject(new Error("OCR timeout")), 30000);
+    s.onload = ()=>{ clearTimeout(timer); resolve(window.Tesseract); };
+    s.onerror = ()=>{ clearTimeout(timer); reject(new Error("OCR CDN inaccessible")); };
+    document.head.appendChild(s);
+  });
+  return _tesseractPromise;
+}
+
+async function ocrPageText(n){
+  /* environnements sans vrai navigateur (tests) : pas d'OCR, on signale */
+  if (typeof navigator === "undefined" || !navigator.userAgent) return "";
+  const T = await loadTesseract();
+  if (!T || !T.recognize) return "";
+  const img = await pdfPageImage(n, 1500, 0.8);
+  const res = await T.recognize(img, "fra");
+  return (res && res.data && res.data.text) || "";
+}
+
+async function ocrEmptyPages(){
+  const texts = state.pdf.pageTexts || [];
+  const empty = texts.map((t,i)=>i).filter(i=>String(texts[i]||"").trim().length < 15);
+  if (!empty.length || !state.pdfDoc) return 0;
+  status("OCR des " + empty.length + " page(s) sans texte (PDF scanné)…");
+  let done = 0;
+  for (const i of empty.slice(0, 25)){           // plafond raisonnable par import
+    try{ texts[i] = await ocrPageText(i + 1); done++; }
+    catch(e){ console.error(e); break; }          // OCR KO → pages signalées, pas classées à tort
+  }
+  state.pdf.pageTexts = texts;
+  return done;
 }
 
 function clearExactPdfPages(){
@@ -1084,8 +1172,18 @@ function clearExactPdfPages(){
    précédentes pages exactes (jamais en double)                            */
 async function insertExactPdfPages(){
   if (!state.pdfDoc) return 0;
-  const cls = classifyPdfPages();
+  await ocrEmptyPages();                       // PDF scannés : lecture OCR pour classer (affichage = image originale)
+  const det = classifyPdfPagesDetailed(state.pdf.pageTexts || []);
+  const cls = det.assign;
   const pages = Object.keys(cls).map(Number).sort((a,b)=>a-b);
+  /* pages douteuses : signalées à l'utilisateur, JAMAIS classées à tort */
+  const uncEl = $("pdfUncertain");
+  if (uncEl){
+    uncEl.textContent = det.uncertain.length
+      ? "⚠ Détection douteuse — pages non classées automatiquement : " + det.uncertain.join(", ") +
+        " (cochez-les dans les vignettes ci-dessus si elles appartiennent à une section)."
+      : "";
+  }
   clearExactPdfPages();
   if (!pages.length) return 0;
   let added = 0;
@@ -1104,7 +1202,8 @@ async function insertExactPdfPages(){
       added++;
     }catch(e){ console.error(e); }
   }
-  if (added) status(added + " page(s) originale(s) du PDF intégrée(s) à l'identique (Bilan / Résultat / Flux / Notes).", "ok");
+  if (added) status(added + " page(s) originale(s) du PDF intégrée(s) à l'identique (Bilan / Résultat / Flux / Notes / Rapport)." +
+    (det.uncertain.length ? " ⚠ Doute sur les pages : " + det.uncertain.join(", ") + "." : ""), det.uncertain.length ? "warn" : "ok");
   return added;
 }
 
