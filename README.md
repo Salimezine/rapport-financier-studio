@@ -16,6 +16,10 @@ fichier **Excel (`.xlsx`, `.xls`), CSV (`.csv`) ou PDF (`.pdf`)** d'états finan
 | **PDF** | [pdf.js](https://mozilla.github.io/pdf.js/) (CDN) — extraction du texte **avec les positions des cellules** (colonnes repérées par coordonnée X, fiable même quand un montant contient la référence de note : `13 (26 960,872)`), détection automatique des **métadonnées** (société, matricule fiscal, adresse, date de clôture, devise, millésimes N / N-1) et **import en un clic** ⚡ |
 
 ### Import PDF en un clic ⚡
+- **Tout est automatique** : déposer le PDF → texte extrait → **⚡ import automatique exécuté seul**
+  (société, matricule, période, colonnes, comptes des notes ou rubriques des états) → **rapport
+  généré**. Un simple « OK » remplace les données précédentes si le fichier change ; réimporter le
+  même PDF ne duplique rien.
 - **Choix des pages du PDF** : après l'import, les **vignettes des pages** apparaissent → clique pour
   cocher celle(s) à recopier (Bilan original, rapport signé…), choisis l'onglet, **➕ Ajouter les pages
   cochées**. La page est recopiée en image nette (A4) et devient une **page imprimée à part** dans l'onglet.
@@ -74,7 +78,9 @@ Le repli manuel reste disponible : affectation ligne par ligne, ajout rapide, sa
 ## 🚀 Utilisation
 
 1. Ouvrir `index.html` dans Chrome / Edge / Firefox.
-2. 📂 **Importer Excel / CSV** ou 📄 **Importer PDF** (ou 🧪 **Exemple** pour un jeu de données équilibré).
+2. 📂 **Importer Excel / CSV** ou 📄 **Importer PDF** — ou **glisser-déposer le fichier n'importe où
+   sur la page** : c'est importé **et le rapport est généré directement**, sans cliquer.
+   (🧪 **Exemple** charge un jeu de données équilibré.)
 3. **Rien d'autre à faire pour Excel/CSV** : les colonnes et les lignes sont construites automatiquement
    (badge vert « N ligne(s) » + détail de la détection). Un réglage manuel reste possible dans
    **⚙️ Réglages avancés** (feuille, ligne d'en-tête, colonnes) si la détection se trompe.

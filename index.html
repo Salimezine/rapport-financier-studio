@@ -51,6 +51,15 @@
   .seg .advtools.on button.active{background:var(--accent);color:#fff;font-weight:600}
   .advsep{width:1px;height:22px;background:var(--line);display:inline-block}
   #btnAdv.active{border-color:var(--accent);color:var(--accent)}
+
+  /* superposition « dépose ton fichier » */
+  #dropOverlay{position:fixed;inset:0;z-index:999;background:rgba(8,13,22,.88);
+    display:flex;align-items:center;justify-content:center;pointer-events:none}
+  #dropOverlay[hidden]{display:none}
+  #dropOverlay .dropcard{border:3px dashed var(--accent);border-radius:16px;padding:34px 48px;
+    text-align:center;background:var(--panel);color:var(--txt);font-size:19px;font-weight:700;
+    box-shadow:0 18px 50px rgba(0,0,0,.55)}
+  #dropOverlay .dropcard small{display:block;margin-top:9px;font-size:13px;color:var(--muted);font-weight:400}
   .views{flex:1;min-height:0;position:relative;background:#0b111b}
   .view{position:absolute;inset:0}
   .view.hidden{display:none}
@@ -497,6 +506,7 @@ const state = {
   pdf:{lines:[], applied:false, source:""},   // lines: {text, target}
   pdfDoc:null,                                 // document pdf.js en mémoire (non persisté) — pour recopier des pages
   pdfName:"",                                   // nom du dernier PDF chargé
+  pdfDataFor:"",                                // nom du PDF dont les données ont déjà été importées (évite le double import)
   meta:{
     societe:"", mf:"", adresse:"", cloture:"",
     periode:"Exercice", devise:"",
@@ -829,12 +839,31 @@ async function extractPdf(file){
     renderPdfThumbs();                 // vignettes cliquables : choisir les pages à recopier
     $("pdfStat").textContent = state.pdf.lines.length + " lignes";
     if (!state.pdf.lines.length){
-      toast("Aucun texte extractible : probablement un PDF scanné. Utilisez la saisie manuelle.","err");
-      status("PDF scanné / image — saisie manuelle requise.","warn");
-    } else {
-      toast(state.pdf.lines.length + " ligne(s) extraite(s). Affectez-les puis « Appliquer ».", "ok");
-      status("PDF importé : " + file.name, "ok");
+      toast("PDF scanné (aucun texte) : recopiez ses pages en images avec les vignettes ci-dessous.","err");
+      status("PDF scanné / image — pas de texte à importer.","warn");
+      regenerate();                        // on génère quand même le rapport
+      save();
+      return;
     }
+    /* --- GÉNÉRATION DIRECTE : extraction + import des données + rapport, sans clic --- */
+    const dejaFait = state.pdfDataFor === file.name && state.records.length > 0;
+    if (!dejaFait){
+      if (state.records.length){
+        if (!confirm("Importer les données de ce PDF ?\nLes " + state.records.length + " ligne(s) actuelles seront remplacées.")){
+          status("PDF chargé — import des données annulé (données actuelles conservées).", "ok");
+          regenerate();
+          save();
+          return;
+        }
+        state.records = [];
+        renderRecords();
+      }
+      state.pdfDataFor = file.name;
+      pdfAutoImport();                     // société / MF / colonnes détectés + import + génération
+    } else {
+      status("PDF déjà importé (" + state.records.length + " lignes) — vignettes des pages prêtes.", "ok");
+    }
+    if (!state.records.length) regenerate();
     save();
   }catch(e){
     console.error(e);
@@ -2200,7 +2229,7 @@ function writeSave(){
     meta:state.meta, rules:state.rules, rulePreset:state.rulePreset, records:state.records,
     mapping:state.mapping, headerRow:state.headerRow, sheet:state.sheet,
     sheets:state.sheets, fileName:state.fileName, pdfLines:state.pdf.lines,
-    tabs:state.tabs, images:state.images, edits:state.edits
+    tabs:state.tabs, images:state.images, edits:state.edits, pdfDataFor:state.pdfDataFor
   };
   try{
     localStorage.setItem(LS_KEY, JSON.stringify(payload));
@@ -2242,6 +2271,7 @@ function load(){
     }
     if (Array.isArray(d.images)) state.images = d.images;
     if (d.edits && typeof d.edits === "object") state.edits = d.edits;
+    if (typeof d.pdfDataFor === "string") state.pdfDataFor = d.pdfDataFor;
     return true;
   }catch(e){ return false; }
 }
@@ -2612,6 +2642,50 @@ $("tabRaw").addEventListener("click", ()=>switchView("raw"));
 $("btnAdv").addEventListener("click", ()=> setAdvanced(!$("btnAdv").classList.contains("active")));
 $("rawEditor").addEventListener("input", ()=>{ state.manualRaw = true; updateStatus(); });
 
+/* ---------- glisser-déposer : dépôt = import + génération automatiques ---------- */
+function importDropped(file){
+  const n = String(file && file.name || "").toLowerCase();
+  if (/\.pdf$/.test(n)) extractPdf(file);
+  else if (/\.(xlsx|xls|csv)$/.test(n)) importExcel(file);
+  else toast("Format non pris en charge : " + (file.name || "?") + " — attendu : .xlsx, .xls, .csv ou .pdf.", "err");
+}
+
+function hasFiles(e){
+  const dt = e.dataTransfer;
+  if (!dt) return false;
+  const t = dt.types;
+  if (!t) return false;
+  try{ return Array.prototype.indexOf.call(t, "Files") >= 0; }catch(err){ return false; }
+}
+
+(function bindDrop(){
+  const zone = (typeof document !== "undefined" && document.addEventListener) ? document
+             : (typeof window !== "undefined" && window.addEventListener) ? window : null;
+  if (!zone) return;                       // environnement de test sans DOM complet
+  let depth = 0;
+  const overlay = ()=> $("dropOverlay");
+  zone.addEventListener("dragenter", e=>{
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    depth++;
+    const ov = overlay(); if (ov) ov.hidden = false;
+  });
+  zone.addEventListener("dragover", e=>{ if (hasFiles(e)) e.preventDefault(); });
+  zone.addEventListener("dragleave", e=>{
+    if (!hasFiles(e)) return;
+    depth = Math.max(0, depth - 1);
+    if (!depth){ const ov = overlay(); if (ov) ov.hidden = true; }
+  });
+  zone.addEventListener("drop", e=>{
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    depth = 0;
+    const ov = overlay(); if (ov) ov.hidden = true;
+    const f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f){ status("Dépôt de " + f.name + "…"); importDropped(f); }
+  });
+})();
+
 /* ---------- amorçage ---------- */
 (function init(){
   const restored = load();
@@ -2633,5 +2707,12 @@ $("rawEditor").addEventListener("input", ()=>{ state.manualRaw = true; updateSta
   }
 })();
 </script>
+
+<!-- dépôt de fichier : tout est importé et généré automatiquement -->
+<div id="dropOverlay" hidden>
+  <div class="dropcard">📄 Dépose ton fichier ici
+    <small>Excel / CSV / PDF — import + génération automatiques</small>
+  </div>
+</div>
 </body>
 </html>
