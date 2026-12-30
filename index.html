@@ -1846,7 +1846,6 @@ function builtinPanel(id, c){
           ${m.adresse ? `<p>${esc(m.adresse)}</p>` : ""}
           ${m.mf ? `<p>Matricule fiscal : ${esc(m.mf)}</p>` : ""}
           ${m.cloture ? `<p>Exercice clos le ${esc(m.cloture)}</p>` : ""}
-          <p class="tagline">Bilan, état de résultat et flux de trésorerie — document autonome généré automatiquement.</p>
         </div>
         <div class="meta">
           <div><span>Période</span><b>${esc(m.periode || "—")}</b></div>
@@ -2102,7 +2101,6 @@ ${inner}
   .cover .sub{display:inline-block;background:#eef2f8;border:1px solid var(--line);color:var(--brand);border-radius:999px;padding:4px 16px;font-size:14px;font-weight:700}
   .coverrule{width:64px;height:3px;background:var(--brand);border-radius:2px;margin:20px auto 14px}
   .coverinfos p{margin:3px 0;font-size:13.5px;color:var(--ink)}
-  .coverinfos .tagline{color:var(--soft);font-size:12.5px;margin-top:10px}
   .cover .meta{margin-top:20px;display:flex;flex-wrap:wrap;gap:12px;justify-content:center;text-align:left}
   .cover .meta div{flex:0 1 calc(33.333% - 8px);border:1px solid var(--line);border-top:3px solid var(--brand);border-radius:8px;padding:10px 12px;background:#fbfcfe}
   .cover .meta span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--soft)}
