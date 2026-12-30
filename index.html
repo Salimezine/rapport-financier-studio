@@ -841,8 +841,10 @@ async function extractPdf(file){
     }
     state.pdfName = file.name || "";
     const lines = [];
+    const pageTexts = [];
     for (let p=1;p<=pdf.numPages;p++){
       const page = await pdf.getPage(p);
+      const pageLines = [];
       const tc = await page.getTextContent();
       const buckets = {};
       tc.items.forEach(it=>{
@@ -856,11 +858,15 @@ async function extractPdf(file){
         const items = buckets[k].sort((a,b)=>a.x-b.x)
           .map(o=>[o.s, +o.x.toFixed(2), +o.w.toFixed(2)]);
         const txt = items.map(i=>i[0]).join(" ").replace(/\s+/g," ").trim();
-        if (txt) lines.push({text:txt, target:"ignore", items});
+        if (txt){ lines.push({text:txt, target:"ignore", items}); pageLines.push(txt); }
       });
+      /* texte de la page : sert UNIQUEMENT à retrouver à quelle section elle
+         appartient — le contenu affiché reste l'image de la page d'origine */
+      pageTexts.push(pageLines.join("\n"));
       lines.push({text:"— fin page " + p + " —", target:"ignore", sep:true});
     }
     state.fileName = state.fileName || file.name;
+    state.pdf.pageTexts = pageTexts;
     state.pdf.lines = lines.filter(l=>!l.sep);
     computePdfStructure();
     renderPdfLines();
@@ -869,6 +875,7 @@ async function extractPdf(file){
     if (!state.pdf.lines.length){
       toast("PDF scanné (aucun texte) : recopiez ses pages en images avec les vignettes ci-dessous.","err");
       status("PDF scanné / image — pas de texte à importer.","warn");
+      await insertExactPdfPages();         // retire les anciennes pages « exactes », aucune section détectable
       regenerate();                        // on génère quand même le rapport
       save();
       return;
@@ -888,8 +895,11 @@ async function extractPdf(file){
       }
       state.pdfDataFor = file.name;
       pdfAutoImport();                     // société / MF / colonnes détectés + import + génération
+      await insertExactPdfPages();         // Bilan / Résultat / Flux / Notes : pages originales, à l'identique
+      regenerate();                        // régénère AVEC les pages originales insérées
     } else {
       status("PDF déjà importé (" + state.records.length + " lignes) — vignettes des pages prêtes.", "ok");
+      await insertExactPdfPages();
       regenerate();                      // on rafraîchit quand même l'aperçu
     }
     if (!state.records.length) regenerate();
@@ -1023,6 +1033,83 @@ async function addPdfPagesToTab(){
   }finally{
     btn.disabled = false;
   }
+}
+
+/* ---------- pages originales du PDF, intégrées telles quelles ----------
+   Bilan / État de résultat / Flux de trésorerie / Notes et rapport :
+   AUCUNE recréation. Chaque page du PDF est recopiée en image, à l'identique
+   (même contenu, mêmes tableaux, mêmes dimensions), dans l'onglet de sa
+   section — et l'onglet n'affiche QUE ces pages (voir buildReport).
+   Le texte d'une page sert uniquement à la classer dans sa section.        */
+const EXACT_TABS = ["bilan", "resultat", "tresorerie", "notes"];
+
+function normTxt(s){
+  return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+}
+
+/* {1: "bilan", 3: "resultat", ...} — "" = page hors de ces 4 sections */
+function classifyPdfPages(){
+  const out = {};
+  const texts = state.pdf.pageTexts || [];
+  let current = "";
+  texts.forEach((txt, idx)=>{
+    const page = idx + 1;
+    const lines = normTxt(txt).split("\n").map(s=>s.trim()).filter(Boolean).slice(0, 6);
+    const has = re => lines.some(l=>re.test(l));
+    /* page de garde (« États financiers de l'exercice clos le… ») : ni Bilan,
+       ni aucune des 4 sections — elle ne doit pas être récupérée par le mot
+       « Bilan » qui peut y figurer dans le titre */
+    if (has(/^etats financiers de\b/)) current = "";
+    else if (has(/^(etat des flux|flux de tresorerie)\b/)) current = "tresorerie";
+    else if (has(/^(etat de resultat|etat du resultat)\b/)) current = "resultat";
+    else if (has(/^notes aux etats\b/) || has(/^notes?\s+n[°o]/) || has(/^notes?\s+[0-9]{1,2}\s*:/)) current = "notes";
+    else if (has(/^rapport (du|de|des|sur)\b/)) current = "notes";
+    else if (has(/^(etat des variations|variations des capitaux|tableau de variations)\b/)) current = "";
+    else if (has(/^bilan\s*(\(.*\))?\s*$/)) current = "bilan";
+    /* sinon : continuation de la section précédente (page suivante d'un même état) */
+    if (current) out[page] = current;
+  });
+  return out;
+}
+
+function clearExactPdfPages(){
+  state.tabs.forEach(t=>{
+    if (!Array.isArray(t.pages)) return;
+    t.pages = t.pages.filter(p=>!p.pdfExact);
+    if (EXACT_TABS.includes(t.id)) t.exactPdf = "";
+  });
+}
+
+/* recopie les pages classées dans leurs onglets, en remplacement des
+   précédentes pages exactes (jamais en double)                            */
+async function insertExactPdfPages(){
+  if (!state.pdfDoc) return 0;
+  const cls = classifyPdfPages();
+  const pages = Object.keys(cls).map(Number).sort((a,b)=>a-b);
+  clearExactPdfPages();
+  if (!pages.length) return 0;
+  let added = 0;
+  for (const p of pages){
+    const tabId = cls[p];
+    const tab = state.tabs.find(t=>t.id === tabId);
+    if (!tab) continue;
+    try{
+      const img = await pdfPageImage(p, 1700, 0.85);
+      if (!Array.isArray(tab.pages)) tab.pages = [];
+      tab.pages.push({title:"", body:"", img, pdfExact:true, pdfPage:p});
+      tab.exactPdf = state.pdfName || state.fileName || "";
+      /* une édition manuelle antérieure de cet onglet reposait sur l'ancien
+         contenu recréé : elle ne doit pas masquer les pages originales */
+      delete state.edits[tab.id];
+      added++;
+    }catch(e){ console.error(e); }
+  }
+  if (added) status(added + " page(s) originale(s) du PDF intégrée(s) à l'identique (Bilan / Résultat / Flux / Notes).", "ok");
+  return added;
+}
+
+function hasExactPdfPages(tab){
+  return !!(tab && tab.exactPdf && Array.isArray(tab.pages) && tab.pages.some(p=>p.pdfExact));
 }
 
 /* ---------- analyse fine des lignes de PDF ---------- */
@@ -1778,6 +1865,15 @@ function pagesFor(tab){
   return ps.map((p,i)=>{
     /* image (page recopiée d'un PDF ou importée) : affichée telle quelle, pleine largeur */
     const img = (typeof p.img === "string" && /^data:image\//i.test(p.img)) ? p.img : "";
+    /* page originale du PDF intégrée à l'identique : RIEN n'est ajouté autour
+       (ni titre, ni texte) — l'image de la page seule */
+    if (p.pdfExact){
+      return `
+    <section class="rpage rpageexact">
+      ${img ? `<figure class="fig rpageimg"><img src="${img}" alt="Page originale ${p.pdfPage || (i+1)} du PDF"></figure>`
+            : `<div class="notes"><span class="muted">Page originale non conservée (quota du navigateur) — réimportez le PDF.</span></div>`}
+    </section>`;
+    }
     const body = esc(p.body || "").replace(/\n/g,"<br>");
     return `
     <section class="rpage">
@@ -1852,6 +1948,10 @@ function buildReport(){
       inner = builtinPanel(t.src || "bilan", c);      // copie d'un onglet de base
       inner += pagesFor(t);
       inner += imagesFor(t.id);
+    } else if (EXACT_TABS.includes(t.id) && hasExactPdfPages(t)){
+      /* section présente dans le PDF : pages originales uniquement, à l'identique —
+         aucun tableau recréé, aucun texte ajouté */
+      inner = pagesFor(t);
     } else {
       inner = builtinPanel(t.id, c);
       inner += pagesFor(t);
@@ -1947,6 +2047,10 @@ ${inner}
   /* page recopiée d'un PDF : une image = une page A4 imprimée */
   .rpageimg{margin:0;text-align:center}
   .rpageimg img{width:100%;max-height:250mm;object-fit:contain;background:#fff}
+  /* page originale du PDF : à l'identique, sans cadre ni ajout décoratif */
+  .rpageexact{margin-top:0;border-top:0;padding-top:0}
+  .rpageexact .rpageimg img{width:100%;max-height:none;height:auto;border:0;border-radius:0}
+  .rpageexact + .rpageexact{margin-top:18px}
 
   /* mode édition en place (actif seulement si body.editing) */
   body.editing .rpanel{cursor:text}
@@ -1967,6 +2071,8 @@ ${inner}
     .rpanel + .rpanel{page-break-before:always}
     table,.card,.cover,.notes,.fig{page-break-inside:avoid}
     .rpage{page-break-before:always;border-top:0;padding-top:0}
+    /* 1re page originale d'une section : le saut vient déjà du panneau précédent */
+    .rpageexact:first-child{page-break-before:auto}
     thead{display:table-header-group}
     h2{page-break-after:avoid}
     a{color:inherit;text-decoration:none}
