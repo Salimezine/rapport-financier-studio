@@ -827,6 +827,14 @@ async function extractPdf(file){
     const buf = await file.arrayBuffer();
     const pdf = await pdfjsLib.getDocument({data:buf}).promise;
     state.pdfDoc = pdf;               // gardé en mémoire : sert à recopier des pages dans un onglet
+    /* nouvel PDF différent du précédent : on efface l'identité détectée avant
+       (société / MF / adresse / clôture) pour ne jamais garder la société de
+       l'ancien fichier — elle ne réapparaît que si le nouveau PDF la contient */
+    const nouveauPdf = state.pdfName && state.pdfName !== (file.name || "");
+    if (nouveauPdf){
+      state.meta.societe = ""; state.meta.mf = ""; state.meta.adresse = ""; state.meta.cloture = "";
+      renderMeta();
+    }
     state.pdfName = file.name || "";
     const lines = [];
     for (let p=1;p<=pdf.numPages;p++){
