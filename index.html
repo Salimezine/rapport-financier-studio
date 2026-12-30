@@ -49,7 +49,6 @@
   .advtools.on{display:flex}
   .seg .advtools.on button{padding:7px 14px;background:transparent;border:0;cursor:pointer;color:var(--muted)}
   .seg .advtools.on button.active{background:var(--accent);color:#fff;font-weight:600}
-  .advsep{width:1px;height:22px;background:var(--line);display:inline-block}
   #btnAdv.active{border-color:var(--accent);color:var(--accent)}
 
   /* superposition « dépose ton fichier » */
@@ -102,7 +101,6 @@
   .scroller{max-height:230px;overflow:auto;margin-top:6px;border:1px solid var(--line);border-radius:8px}
   .xbtn{background:none;border:0;color:var(--muted);cursor:pointer;font-size:14px;padding:0 4px}
   .xbtn:hover{color:var(--danger)}
-  .tagline{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);margin-top:8px}
 
   .pdflines{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px}
   .pdline{display:flex;gap:6px;align-items:center;padding:4px 6px;border-bottom:1px solid #1e2941}
@@ -262,7 +260,6 @@
           <div class="row">
             <span class="badge neutral" id="recCount">0 ligne</span>
             <span class="badge neutral" id="sumN"></span>
-            <span class="badge neutral" id="sumN1"></span>
           </div>
           <div class="scroller">
             <table class="mini" id="recTable">
@@ -302,7 +299,7 @@
 
       <details>
         <summary>4. Contrôle d'équilibre</summary>
-        <div class="body" id="balanceBox">
+        <div class="body">
           <div id="bTotals"><div class="kv"><span class="muted">Aucune donnée</span><b>—</b></div></div>
           <div class="kv"><span>Écart constaté <small>(saisi par vous)</small></span>
             <input id="bEcartM" inputmode="decimal" placeholder="—" title="Aucun calcul automatique : saisissez l'écart constaté vous-même (0 si équilibré)"></div>
@@ -413,7 +410,7 @@
       <div class="stage-toolbar">
         <div class="seg">
           <button id="tabPreview" class="active">👁 Aperçu en direct</button>
-          <span id="advTools" class="advtools">
+          <span class="advtools">
             <button id="tabRaw">&lt;/&gt; Code HTML Raw</button>
           </span>
         </div>
@@ -422,7 +419,7 @@
         <button class="btn sm" id="btnDownload">⬇ Télécharger .html</button>
         <button class="btn sm" id="btnCopy">📋 Copier Raw</button>
         <button class="btn sm" id="btnAdv" title="Outils avancés : code HTML brut, appliquer, régénérer">⚙️ Avancé</button>
-        <span id="advToolsBtns" class="advtools">
+        <span class="advtools">
           <button class="btn sm" id="btnApplyRaw" title="Injecter le code de l'éditeur dans l'aperçu">⬅ Appliquer Raw</button>
           <button class="btn sm" id="btnRegen" title="Reconstruire le code depuis les données">↺ Régénérer</button>
         </span>
@@ -517,7 +514,7 @@ const state = {
   tabs: JSON.parse(JSON.stringify(DEFAULT_TABS)),   // onglets du rapport (ajout / suppression / réordonner / masquer)
   edits:{},                                        // {idOnglet: html} — surcharge éditée à la main dans l'aperçu
   images: [],                                       // {id, name, caption, tab, data} — images embarquées (data-URI)
-  pdf:{lines:[], applied:false, source:""},   // lines: {text, target}
+  pdf:{lines:[]},                            // lines: {text, target}
   pdfDoc:null,                                 // document pdf.js en mémoire (non persisté) — pour recopier des pages
   pdfName:"",                                   // nom du dernier PDF chargé
   pdfDataFor:"",                                // nom du PDF dont les données ont déjà été importées (évite le double import)
@@ -1111,10 +1108,6 @@ function classifyPdfPagesDetailed(texts){
   return {assign, sections, uncertain, cover, out};
 }
 
-function classifyPdfPages(){
-  return classifyPdfPagesDetailed(state.pdf.pageTexts || []).assign;
-}
-
 /* ----- OCR (PDF scannés) : Tesseract.js chargé à la demande, uniquement
    pour lire le texte qui sert à CLASSER les pages — l'affichage reste
    l'image de la page originale, jamais le texte OCR                  ----- */
@@ -1658,7 +1651,6 @@ function renderRecords(){
   /* aucun total calculé : on affiche les lignes « Total » du fichier, telles quelles */
   const tots = fileTotals();
   $("sumN").textContent = tots.length ? ("📄 " + tots.length + " total(aux) du fichier") : "";
-  $("sumN1").textContent = "";
 }
 
 /* ============================================================
@@ -1994,7 +1986,6 @@ function buildReport(){
   const has = state.records.length > 0;
 
   const cashRows = agg.cashRows || [];
-  const cashTot = cashRows.reduce((a,b)=>({n:a.n+b.n, n1:a.n1+b.n1}), {n:0,n1:0});
   const unc = agg.unclassified;
 
   const uncHtml = unc.count ? `
@@ -2031,7 +2022,7 @@ function buildReport(){
     `<button class="rtab${i===0?" active":""}" data-tab="${esc(t.id)}">${esc(t.label)}</button>`).join("");
 
   const c = {m, agg, labN, labN1, now, has, unc, uncHtml, balanceLine, notesText, rulesHtml,
-             sommaire, cashRows, cashTot};
+             sommaire, cashRows};
 
   const panels = safeVisible.map((t,i)=>{
     let inner;
@@ -2509,31 +2500,66 @@ function save(){
 }
 
 function writeSave(){
-  const payload = {
-    meta:state.meta, rules:state.rules, rulePreset:state.rulePreset, records:state.records,
-    mapping:state.mapping, headerRow:state.headerRow, sheet:state.sheet,
-    sheets:state.sheets, fileName:state.fileName, pdfLines:state.pdf.lines,
-    tabs:state.tabs, images:state.images, edits:state.edits, pdfDataFor:state.pdfDataFor,
-    ecartManuel:state.ecartManuel
+  /* Copie profonde systématique : les allègements anti-quota ci-dessous ne
+     doivent JAMAIS muter l'état en mémoire (l'ancien code vidait les images
+     des pages dans state.tabs → perte définitive après F5). */
+  const buildPayload = strip => {
+    const p = JSON.parse(JSON.stringify({
+      meta:state.meta, rules:state.rules, rulePreset:state.rulePreset, records:state.records,
+      mapping:state.mapping, headerRow:state.headerRow, sheet:state.sheet,
+      sheets:state.sheets, fileName:state.fileName, pdfLines:state.pdf.lines,
+      tabs:state.tabs, images:state.images, edits:state.edits, pdfDataFor:state.pdfDataFor,
+      ecartManuel:state.ecartManuel,
+      manualRaw:!!state.manualRaw, reportHtml: state.manualRaw ? state.reportHtml : ""
+    }));
+    if (strip >= 1){   // quota : d'abord les images (la session de travail reste intacte)
+      delete p.images;
+      (p.tabs||[]).forEach(t=>(t.pages||[]).forEach(pg=>{ if (pg.img){ pg.img = ""; pg.imgLost = true; } }));
+    }
+    if (strip >= 2){   // quota persistant : on garde aussi les noms de feuilles, sans leurs lignes
+      p.sheets = (p.sheets||[]).map(sh=>({name:sh.name, rows:[]}));
+    }
+    return p;
   };
-  try{
-    localStorage.setItem(LS_KEY, JSON.stringify(payload));
-  }catch(e){
-    try{   // quota dépassé : on garde tout SAUF les images
-      delete payload.images;
-      (payload.tabs||[]).forEach(t=>(t.pages||[]).forEach(p=>{ if (p.img){ p.img = ""; p.imgLost = true; } }));
-      localStorage.setItem(LS_KEY, JSON.stringify(payload));
-      if (!saveWarned){
+  for (let lvl = 0; lvl <= 2; lvl++){
+    try{
+      localStorage.setItem(LS_KEY, JSON.stringify(buildPayload(lvl)));
+      if (lvl > 0 && !saveWarned){
         saveWarned = true;
-        status("Session sauvegardée sans les images (quota localStorage) — le HTML exporté les contient.", "warn");
+        status(lvl === 1
+          ? "Session sauvegardée sans les images (quota localStorage) — le HTML exporté les contient."
+          : "Session sauvegardée sans les images ni le détail des feuilles (quota) — lignes, onglets et rapport conservés.", "warn");
       }
-    }catch(e2){ /* mode privé : on ignore */ }
+      return;
+    }catch(e){ /* on tente le niveau d'allègement suivant */ }
   }
+  /* échec total (mode privé/quota extrême) : on ne touche pas à l'ancienne
+     sauvegarde — l'utilisateur garde au moins son dernier état connu */
+}
+
+/* Sauvegarde immédiate à la fermeture/au masquage de la page : sans ça,
+   un F5 dans la fenêtre du debounce (350 ms régénération + 400 ms save)
+   perdait les dernières frappes. Valide aussi l'édition en place en cours. */
+function flushSave(){
+  try{
+    if (typeof editing !== "undefined" && editing) commitDirty();
+    if (state.manualRaw){ const ed = $("rawEditor"); if (ed) state.reportHtml = ed.value; }
+  }catch(e){ /* aperçus en cours de destruction : on sauvegarde l'état connu */ }
+  clearTimeout(saveTimer);
+  writeSave();
+}
+if (typeof window !== "undefined" && window.addEventListener){
+  window.addEventListener("pagehide", flushSave);
+  window.addEventListener("beforeunload", flushSave);
+}
+if (typeof document !== "undefined" && document.addEventListener){
+  document.addEventListener("visibilitychange", ()=>{ if (document.visibilityState === "hidden") flushSave(); });
 }
 
 function load(){
+  let raw = null;
   try{
-    const raw = localStorage.getItem(LS_KEY);
+    raw = localStorage.getItem(LS_KEY);
     if (!raw) return false;
     const d = JSON.parse(raw);
     if (d.meta) Object.assign(state.meta, d.meta);
@@ -2558,8 +2584,15 @@ function load(){
     if (d.edits && typeof d.edits === "object") state.edits = d.edits;
     if (typeof d.pdfDataFor === "string") state.pdfDataFor = d.pdfDataFor;
     if (typeof d.ecartManuel === "string") state.ecartManuel = d.ecartManuel;
+    if (typeof d.manualRaw === "boolean") state.manualRaw = d.manualRaw;
+    if (typeof d.reportHtml === "string" && d.reportHtml) state.reportHtml = d.reportHtml;
     return true;
-  }catch(e){ return false; }
+  }catch(e){
+    /* sauvegarde illisible : on en garde une copie au lieu de l'écraser
+       en silence à la prochaine écriture (aucune donnée n'est effacée) */
+    try{ if (raw && !localStorage.getItem(LS_KEY + "-corrupt")) localStorage.setItem(LS_KEY + "-corrupt", raw); }catch(e2){}
+    return false;
+  }
 }
 
 /* ============================================================
@@ -3032,6 +3065,11 @@ initA11y();
   renderPdfLines();
   if (state.sheets.length){ $("fileName").textContent = state.fileName || "session restaurée"; }
   regenerate();
+  /* code édité à la main avant le F5 : on le restaure tel quel */
+  if (state.manualRaw && state.reportHtml){
+    $("rawEditor").value = state.reportHtml;
+    $("previewFrame").srcdoc = state.reportHtml;
+  }
   if (restored && state.records.length){
     status("Session précédente restaurée (" + state.records.length + " lignes).", "ok");
   } else {
