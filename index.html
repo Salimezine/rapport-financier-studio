@@ -74,7 +74,9 @@
 
   /* ---------- sidebar blocks ---------- */
   details{background:var(--panel2);border:1px solid var(--line);border-radius:6px;margin-bottom:10px;overflow:hidden}
-  summary{cursor:pointer;padding:10px 12px;font-weight:600;font-size:12px;letter-spacing:.7px;text-transform:uppercase;list-style:none;display:flex;align-items:center;gap:8px;user-select:none}
+  .sidebox{background:#fff;border:1px solid var(--line);border-radius:6px;margin-bottom:10px;overflow:hidden}
+  .sidettl{margin:0;padding:10px 12px;font-size:13px;font-weight:600;background:var(--panel2)}
+  summary{cursor:pointer;padding:9px 12px;font-weight:600;font-size:13px;list-style:none;display:flex;align-items:center;gap:8px;user-select:none}
   summary::-webkit-details-marker{display:none}
   summary::before{content:"▸";color:var(--accent);transition:.15s}
   details[open] summary::before{transform:rotate(90deg)}
@@ -216,8 +218,8 @@
     <!-- ==================== SIDEBAR ==================== -->
     <aside class="sidebar">
 
-      <details open>
-        <summary>1. Import des données</summary>
+      <section class="sidebox">
+        <h2 class="sidettl">Import des données</h2>
         <div class="body">
           <div class="row">
             <label>Fichier</label>
@@ -255,10 +257,10 @@
             </div>
           </details>
         </div>
-      </details>
+      </section>
 
-      <details open>
-        <summary>2. Données &amp; édition</summary>
+      <section class="sidebox">
+        <h2 class="sidettl">Données &amp; édition</h2>
         <div class="body">
           <div class="row">
             <span class="badge neutral" id="recCount">0 ligne</span>
@@ -275,10 +277,10 @@
           <div class="row"><button class="btn sm" id="btnQuickAdd">➕ Ajouter les lignes</button>
             <button class="btn sm danger" id="btnClearRec">Tout effacer</button></div>
         </div>
-      </details>
+      </section>
 
-      <details open>
-        <summary>3. Rubriques, sous-titres &amp; agrégation</summary>
+      <section class="sidebox">
+        <h2 class="sidettl">Rubriques, sous-titres &amp; agrégation</h2>
         <div class="body">
           <div class="row">
             <label>Plan</label>
@@ -298,10 +300,10 @@
           </div>
           <div class="hint"><b>Sous-titre</b> = en-tête de groupe dans le rapport (ex. « Actifs courants ») — <b>sans somme automatique</b> : les totaux viennent uniquement du fichier. Un compte est rattaché à la rubrique dont le <b>préfixe</b> le plus long correspond ; sinon il va dans « Non classés ».</div>
         </div>
-      </details>
+      </section>
 
-      <details>
-        <summary>4. Contrôle d'équilibre</summary>
+      <section class="sidebox">
+        <h2 class="sidettl">Contrôle d'équilibre</h2>
         <div class="body">
           <div id="bTotals"><div class="kv"><span class="muted">Aucune donnée</span><b>—</b></div></div>
           <div class="kv"><span>Écart constaté <small>(saisi par vous)</small></span>
@@ -309,10 +311,10 @@
           <p class="muted" style="margin:6px 0 0;font-size:11.5px">Seules les lignes <b>« Total » du fichier</b> sont affichées — l'application ne calcule rien (l'écart se saisit à la main).</p>
           <div class="row" style="margin-bottom:0"><span class="badge neutral" id="bBadge">En attente de données</span></div>
         </div>
-      </details>
+      </section>
 
-      <details open>
-        <summary>5. PDF : import intelligent</summary>
+      <section class="sidebox">
+        <h2 class="sidettl">PDF : import intelligent</h2>
         <div class="body">
           <div class="row">
             <button class="btn sm" id="btnPdfExtract">Extraire le texte</button>
@@ -348,10 +350,10 @@
           <textarea class="field" id="manualEntry" placeholder="compte libellé N N-1" style="min-height:56px;font-family:var(--mono);font-size:12px"></textarea>
           <div class="row"><button class="btn sm" id="btnManualAdd">➕ Ajouter</button></div>
         </div>
-      </details>
+      </section>
 
-      <details open>
-        <summary>6. Métadonnées du rapport</summary>
+      <section class="sidebox">
+        <h2 class="sidettl">Métadonnées du rapport</h2>
         <div class="body">
           <div class="row"><label>Société</label><input class="field" id="mSociete" placeholder="Raison sociale"></div>
           <div class="grid2">
@@ -372,10 +374,10 @@
           <div class="hint">Notes &amp; rapport :</div>
           <textarea class="field" id="mNotes" style="min-height:90px"></textarea>
         </div>
-      </details>
+      </section>
 
-      <details open>
-        <summary>7. Onglets du rapport</summary>
+      <section class="sidebox">
+        <h2 class="sidettl">Onglets du rapport</h2>
         <div class="body">
           <div class="tablist" id="tabList"></div>
           <div class="row">
@@ -393,10 +395,10 @@
             </div>
           </div>
         </div>
-      </details>
+      </section>
 
-      <details>
-        <summary>8. Images &amp; pièces jointes</summary>
+      <section class="sidebox">
+        <h2 class="sidettl">Images &amp; pièces jointes</h2>
         <div class="body">
           <label class="btn sm filelabel" style="width:100%;justify-content:center">Ajouter une image (logo, signature, scan…)
             <input type="file" id="fileImage" accept="image/*" multiple>
@@ -404,7 +406,7 @@
           <div class="hint">L'image est <b>intégrée telle quelle</b> (data-URI) dans le HTML final : rien ne casse, rien ne se perd, et elle s'imprime avec le rapport. Choisissez l'onglet qui l'accueille.</div>
           <div class="imglist" id="imgList"></div>
         </div>
-      </details>
+      </section>
 
     </aside>
 
@@ -413,15 +415,13 @@
       <div class="stage-toolbar">
         <div class="seg">
           <button id="tabPreview" class="active">Aperçu en direct</button>
-          <span class="advtools">
-            <button id="tabRaw">&lt;/&gt; Code HTML Raw</button>
-          </span>
+          <button id="tabRaw" title="Modifier le HTML directement">&lt;/&gt; Code HTML</button>
         </div>
         <div class="spacer"></div>
         <button class="btn sm primary" id="btnEdit" title="Modifier directement les textes, nombres et images de l'aperçu">Éditer l'aperçu</button>
         <button class="btn sm" id="btnDownload">⬇ Télécharger .html</button>
         <button class="btn sm" id="btnCopy">Copier Raw</button>
-        <button class="btn sm" id="btnAdv" title="Outils avancés : code HTML brut, appliquer, régénérer">Avancé</button>
+        <button class="btn sm" id="btnAdv" title="Appliquer le code modifié ou régénérer depuis les données">Avancé</button>
         <span class="advtools">
           <button class="btn sm" id="btnApplyRaw" title="Injecter le code de l'éditeur dans l'aperçu">⬅ Appliquer Raw</button>
           <button class="btn sm" id="btnRegen" title="Reconstruire le code depuis les données">↺ Régénérer</button>
