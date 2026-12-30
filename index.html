@@ -1851,12 +1851,12 @@ function builtinPanel(id, c){
           <div><span>Devise</span><b>${esc(m.devise || "—")}</b></div>
           <div><span>Lignes de données</span><b>${state.records.length}</b></div>
           <div><span>Rubriques</span><b>${state.rules.length}</b></div>
-          <div><span>Équilibre</span><b>${state.ecartManuel===""||state.ecartManuel==null ? "à vérifier (manuel)" : (Math.abs(parseNum(state.ecartManuel))<0.01 ? "OK (écart saisi = 0)" : "écart saisi : " + fmt(parseNum(state.ecartManuel)))}</b></div>
+          ${(state.ecartManuel===""||state.ecartManuel==null) ? "" : `<div><span>Équilibre</span><b>${Math.abs(parseNum(state.ecartManuel))<0.01 ? "OK (écart saisi = 0)" : "écart saisi : " + fmt(parseNum(state.ecartManuel))}</b></div>`}
         </div>
         <button class="printbtn" onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button>
       </div>
     </div>
-    <div class="coverbal">${c.balanceLine}</div>`;
+    ${c.balanceLine ? `<div class="coverbal">${c.balanceLine}</div>` : ""}`;
   }
 
   if (id === "sommaire"){
@@ -1876,10 +1876,9 @@ function builtinPanel(id, c){
     <h2>Présentation</h2>
     <div class="prescard"><p>${esc(m.presentation || "").replace(/\n/g,"<br>") || "<span class='muted'>Aucune présentation.</span>"}</p></div>
     ${infos.length ? `<div class="presinfo">${infos.map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>` : ""}
-    <h3>Chiffres clés</h3>
     ${tots.length
-      ? `<div class="cards">${tots.map(t=>`<div class="card"><span>${esc(t.label)}</span><b>${fmt(t.n)}</b><i>${esc(labN1)} : ${fmt(t.n1)}</i></div>`).join("")}</div>`
-      : `<div class="emptytotals">Aucune ligne « Total » dans le fichier importé — les totaux ne sont pas recalculés par l'application.</div>`}
+      ? `<h3>Chiffres clés</h3><div class="cards">${tots.map(t=>`<div class="card"><span>${esc(t.label)}</span><b>${fmt(t.n)}</b><i>${esc(labN1)} : ${fmt(t.n1)}</i></div>`).join("")}</div>`
+      : ""}
     ${c.balanceLine}`;
   }
 
@@ -1910,7 +1909,6 @@ function builtinPanel(id, c){
     <table>
       ${reportBlocks(agg.blocks.PRODUITS, labN, labN1)}
     </table>
-    <p class="muted">Totaux et résultat : uniquement les lignes présentes dans le fichier importé (aucun recalcul automatique).</p>
     ${c.balanceLine}`;
   }
 
@@ -1919,8 +1917,7 @@ function builtinPanel(id, c){
     <h2>Flux de trésorerie — variation des comptes de trésorerie</h2>
     <table>
       ${reportFlatTable("Comptes de trésorerie", c.cashRows, labN, labN1)}
-    </table>
-    <p class="muted">Soldes tels qu'importés du fichier, agrégés par rubrique de trésorerie (caisse, banques, VMP) — aucun total recalculé.</p>`;
+    </table>`;
   }
 
   if (id === "notes"){
@@ -1940,7 +1937,6 @@ function builtinPanel(id, c){
         ${agg.unclassified.count ? `<tr><th scope="row">Comptes non classés</th><td class="num">${agg.unclassified.count} ligne(s)</td></tr>` : ""}
       </tbody>
     </table>
-    <p class="muted">Aucun montant n'est recalculé ici : seules les lignes du fichier importé sont affichées.</p>
     ${c.balanceLine}
     <p class="muted">Document généré le ${esc(c.now)} à partir de ${esc(state.fileName || "données saisies manuellement")}.</p>
     <button class="printbtn" onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button>`;
@@ -2009,8 +2005,10 @@ function buildReport(){
   /* équilibre : aucun calcul automatique — on affiche l'écart saisi par l'utilisateur */
   const em = state.ecartManuel;
   const emNum = (em === "" || em == null) ? null : parseNum(em);
+  /* écart non saisi : RIEN dans le rapport (pas de commentaire de l'app dans le document) ;
+     écart saisi : la ligne correspondante s'affiche */
   const balanceLine = emNum === null
-    ? `<p class="muted">Équilibre à vérifier par vos soins : les montants sont affichés tels quels, sans calcul automatique (Actif = Passif + Résultat).</p>`
+    ? ""
     : (Math.abs(emNum) < 0.01
         ? `<p class="ok">✔ Écart constaté = 0 : équilibré (vérification faite par vos soins).</p>`
         : `<p class="ko">✘ Écart constaté : ${fmt(emNum)} (saisi manuellement).</p>`);
@@ -2119,7 +2117,6 @@ ${inner}
   .presinfo>div:last-child{border-bottom:0}
   .presinfo span{color:var(--soft);font-size:12px;text-transform:uppercase;letter-spacing:.6px;flex:none}
   .presinfo b{font-weight:600;text-align:right}
-  .emptytotals{border:1.5px dashed var(--line);border-radius:8px;padding:16px;color:var(--soft);text-align:center;background:#fbfcfe;margin:10px 0}
 
   /* sommaire */
   ol.toc{list-style:none;padding:0;margin:10px 0}
