@@ -1,4 +1,7 @@
-# 📊 Rapport Financier Studio
+# 📊 BS Conseil — Rapport financier
+
+Application du cabinet **BS Conseil** — dépôt officiel : **bs-conseil/bsconseil** ·
+site : https://bs-conseil.github.io/bsconseil/
 
 Application web **100 % client-side** (HTML / CSS / JS vanilla, aucun serveur) qui transforme un
 fichier **Excel (`.xlsx`, `.xls`), CSV (`.csv`) ou PDF (`.pdf`)** d'états financiers / balance en un
