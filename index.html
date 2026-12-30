@@ -106,6 +106,29 @@
   .tabrow .eye{background:#0f1625;border:1px solid var(--line);border-radius:5px;cursor:pointer;font-size:12px;padding:2px 6px}
   .tabrow.off{opacity:.45}
   .tabrow .kind{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 4px;flex:none}
+  .tabrow .edited{font-size:10px;background:rgba(46,204,143,.14);color:var(--accent2);border:1px solid rgba(46,204,143,.45);border-radius:4px;padding:1px 5px;flex:none;cursor:help;display:inline-flex;align-items:center;gap:3px}
+  .tabrow .edited .restore{background:transparent;border:0;color:var(--accent2);cursor:pointer;font-size:11px;padding:0 2px}
+  .tabrow .edited .restore:hover{text-decoration:underline}
+  .tabsub{display:flex;gap:6px;align-items:center;padding:2px 7px 6px 46px;border-bottom:1px solid #1e2941;background:#0c1322}
+  .tabsub button{background:transparent;border:1px dashed var(--line);border-radius:5px;color:var(--muted);cursor:pointer;font-size:10.5px;padding:2px 7px}
+  .tabsub button:hover{color:var(--accent);border-color:var(--accent);border-style:solid}
+  .pagesbox{padding:6px 7px 8px 46px;border-bottom:1px solid #1e2941;background:#0c1322;display:flex;flex-direction:column;gap:7px}
+  .pagerow{border:1px solid var(--line);border-radius:7px;padding:6px;background:#0f1625;display:flex;flex-direction:column;gap:5px}
+  .pagerow .top{display:flex;gap:6px;align-items:center}
+  .pagerow .top span{font-size:11px;color:var(--accent);flex:none}
+  .pagerow input[type=text],.pagerow textarea{width:100%;background:#0b111b;border:1px solid var(--line);border-radius:5px;padding:4px 6px;font-size:11.5px;outline:none;color:var(--txt)}
+  .pagerow input[type=text]:focus,.pagerow textarea:focus{border-color:var(--accent)}
+  .pagerow textarea{resize:vertical;min-height:54px;line-height:1.4}
+  .pagerow .hint{margin-top:0}
+
+  /* barre d'édition en place de l'aperçu */
+  .editbar{display:none;align-items:center;gap:10px;padding:7px 12px;background:#2b2410;border-bottom:1px solid #6f5c1c;color:#f6dc86;font-size:12.5px;flex-wrap:wrap}
+  .editbar.on{display:flex}
+  .editbar .grow{flex:1}
+  .editbar button{background:#3b3216;border:1px solid #8a7426;color:#ffe9a8;border-radius:6px;padding:5px 11px;cursor:pointer;font-size:12px;font-weight:600}
+  .editbar button:hover{background:#4a3f1c}
+  .editbar button.ok{background:#146c4d;border-color:#1f9d6b;color:#eafff5}
+  .editbar button.ok:hover{background:#19835c}
 
   /* images / pièces jointes */
   .imglist{margin-top:8px;display:flex;flex-direction:column;gap:8px}
@@ -341,6 +364,13 @@
         <button class="btn sm" id="btnDownload">⬇ Télécharger .html</button>
         <button class="btn sm" id="btnApplyRaw" title="Injecter le code de l'éditeur dans l'aperçu">⬅ Appliquer Raw</button>
         <button class="btn sm" id="btnRegen" title="Reconstruire le code depuis les données">↺ Régénérer</button>
+        <button class="btn sm" id="btnEdit" title="Modifier directement les textes, nombres et images de l'aperçu">✏️ Éditer l'aperçu</button>
+      </div>
+      <div class="editbar" id="editBar">
+        <span>✏️ <b>Mode édition</b> : clique sur n'importe quel texte, nombre ou image du rapport pour le modifier. Les images se remplacent par un clic.</span>
+        <span class="grow"></span>
+        <button class="ok" id="btnEditOk">✔ Valider</button>
+        <button id="btnEditCancel">✖ Annuler</button>
       </div>
       <div class="views">
         <div class="view" id="viewPreview"><iframe id="previewFrame" title="Aperçu du rapport"></iframe></div>
@@ -405,13 +435,13 @@ const RULE_PRESETS = {
 const DEFAULT_RULES = JSON.parse(JSON.stringify(RULE_PRESETS.tunisie));
 
 const DEFAULT_TABS = [
-  {id:"couverture",  label:"Couverture",         kind:"builtin", visible:true},
-  {id:"sommaire",    label:"Sommaire",           kind:"builtin", visible:true},
-  {id:"presentation",label:"Présentation",       kind:"builtin", visible:true},
-  {id:"bilan",       label:"Bilan",              kind:"builtin", visible:true},
-  {id:"resultat",    label:"État de résultat",   kind:"builtin", visible:true},
-  {id:"tresorerie",  label:"Flux de trésorerie", kind:"builtin", visible:true},
-  {id:"notes",       label:"Notes & Rapport",    kind:"builtin", visible:true}
+  {id:"couverture",  label:"Couverture",         kind:"builtin", visible:true, pages:[]},
+  {id:"sommaire",    label:"Sommaire",           kind:"builtin", visible:true, pages:[]},
+  {id:"presentation",label:"Présentation",       kind:"builtin", visible:true, pages:[]},
+  {id:"bilan",       label:"Bilan",              kind:"builtin", visible:true, pages:[]},
+  {id:"resultat",    label:"État de résultat",   kind:"builtin", visible:true, pages:[]},
+  {id:"tresorerie",  label:"Flux de trésorerie", kind:"builtin", visible:true, pages:[]},
+  {id:"notes",       label:"Notes & Rapport",    kind:"builtin", visible:true, pages:[]}
 ];
 
 const state = {
@@ -424,6 +454,7 @@ const state = {
   rules: JSON.parse(JSON.stringify(DEFAULT_RULES)),
   rulePreset:"tunisie",
   tabs: JSON.parse(JSON.stringify(DEFAULT_TABS)),   // onglets du rapport (ajout / suppression / réordonner / masquer)
+  edits:{},                                        // {idOnglet: html} — surcharge éditée à la main dans l'aperçu
   images: [],                                       // {id, name, caption, tab, data} — images embarquées (data-URI)
   pdf:{lines:[], applied:false, source:""},   // lines: {text, target}
   meta:{
@@ -1451,6 +1482,17 @@ function imagesFor(tabId){
     </figure>`).join("");
 }
 
+/* ---------- pages supplémentaires d'un onglet ---------- */
+function pagesFor(tab){
+  const ps = tab.pages || [];
+  if (!ps.length) return "";
+  return ps.map((p,i)=>`
+    <section class="rpage">
+      <div class="rpagehd"><span>Page ${i+2}</span><h3>${esc(p.title || ("Suite " + (i+1)))}</h3></div>
+      <div class="notes">${esc(p.body || "").replace(/\n/g,"<br>") || "<span class='muted'>Page vide.</span>"}</div>
+    </section>`).join("\n");
+}
+
 function buildReport(){
   const m = state.meta;
   const agg = buildAggregates();
@@ -1495,13 +1537,23 @@ function buildReport(){
 
   const panels = safeVisible.map((t,i)=>{
     let inner;
-    if (t.kind === "custom"){
+    if (state.edits[t.id]){
+      /* contenu saisi/modifié à la main dans l'aperçu : on le restitue tel quel */
+      inner = state.edits[t.id];
+    } else if (t.kind === "custom"){
       inner = `<h2>${esc(t.label)}</h2>
                <div class="notes">${esc(t.body || "").replace(/\n/g,"<br>") || "<span class='muted'>Onglet vide.</span>"}</div>`;
+      inner += pagesFor(t);
+      inner += imagesFor(t.id);
+    } else if (t.kind === "copy"){
+      inner = builtinPanel(t.src || "bilan", c);      // copie d'un onglet de base
+      inner += pagesFor(t);
+      inner += imagesFor(t.id);
     } else {
       inner = builtinPanel(t.id, c);
+      inner += pagesFor(t);
+      inner += imagesFor(t.id);
     }
-    inner += imagesFor(t.id);
     return `  <section class="rpanel${i===0?" active":""}" id="p-${esc(t.id)}">
 ${inner}
   </section>`;
@@ -1582,6 +1634,20 @@ ${inner}
   .fig{margin:18px 0;text-align:center}
   .fig img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:6px}
   .fig figcaption{font-size:12px;color:var(--soft);margin-top:7px}
+
+  /* pages supplémentaires d'un onglet */
+  .rpage{margin-top:30px;border-top:3px double var(--line);padding-top:16px}
+  .rpagehd{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+  .rpagehd span{font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--soft);
+                border:1px solid var(--line);border-radius:999px;padding:3px 10px;flex:none}
+  .rpagehd h3{margin:0;font-size:16px;color:var(--brand)}
+
+  /* mode édition en place (actif seulement si body.editing) */
+  body.editing .rpanel{cursor:text}
+  body.editing .rpanel:focus{outline:2px dashed #f0b429;outline-offset:8px}
+  body.editing .rpanel img{cursor:pointer;outline:2px dashed transparent;outline-offset:3px}
+  body.editing .rpanel img:hover{outline-color:#f0b429}
+  body.editing .rpanel.dirty{outline:2px solid #2ecc71;outline-offset:8px}
   .foot{margin-top:34px;padding-top:12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--soft);
         display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .printbtn{background:var(--brand);color:#fff;border:0;border-radius:7px;padding:9px 16px;cursor:pointer;font-weight:600;margin-top:14px}
@@ -1594,6 +1660,7 @@ ${inner}
     .rpanel{display:block !important}
     .rpanel + .rpanel{page-break-before:always}
     table,.card,.cover,.notes,.fig{page-break-inside:avoid}
+    .rpage{page-break-before:always;border-top:0;padding-top:0}
     thead{display:table-header-group}
     h2{page-break-after:avoid}
     a{color:inherit;text-decoration:none}
@@ -1641,6 +1708,7 @@ let regenTimer = null;
 function scheduleRegen(){ clearTimeout(regenTimer); regenTimer = setTimeout(regenerate, 350); }
 
 function regenerate(){
+  if (editing) commitDirty();   // en place : on ne perd pas ce qui vient d'être saisi
   state.generatedHtml = buildReport();
   if (!state.manualRaw){
     state.reportHtml = state.generatedHtml;
@@ -1698,9 +1766,156 @@ function applyRaw(){
 }
 
 /* ============================================================
+   6 bis. ÉDITION EN PLACE DE L'APERÇU (WYSIWYG)
+   Les blocs `.rpanel` de l'iframe deviennent contenteditable ;
+   seuls les blocs réellement touchés sont enregistrés dans
+   state.edits[tabId] et remplacent le contenu généré.
+   ============================================================ */
+let editing = false;
+
+function editFrame(){ return $("previewFrame").contentDocument; }
+
+function bindEditPanel(p){
+  if (p.dataset.bound) return;
+  p.dataset.bound = "1";
+  p.setAttribute("contenteditable", editing ? "true" : "false");
+  p.addEventListener("input", ()=>{
+    if (!editing) return;
+    p.dataset.dirty = "1";
+    p.classList.add("dirty");
+    updateStatus();
+  });
+  p.addEventListener("click", ev=>{
+    if (!editing) return;
+    const t = ev.target;
+    if (t && t.tagName === "IMG"){
+      ev.preventDefault();
+      replaceImage(t);
+    }
+  });
+}
+
+function applyEditState(){
+  const d = editFrame();
+  if (!d || !d.body) return;
+  d.body.classList.toggle("editing", editing);
+  d.querySelectorAll(".rpanel").forEach(p=>{
+    bindEditPanel(p);
+    p.setAttribute("contenteditable", editing ? "true" : "false");
+    if (p.dataset.dirty) p.classList.add("dirty");
+  });
+}
+
+function replaceImage(img){
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = "image/*";
+  inp.addEventListener("change", ()=>{
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    const fr = new FileReader();
+    fr.onload = ()=>{
+      img.src = fr.result;
+      const p = img.closest(".rpanel");
+      if (p){ p.dataset.dirty = "1"; p.classList.add("dirty"); }
+      toast("Image remplacée (validez pour conserver).", "ok");
+      updateStatus();
+    };
+    fr.readAsDataURL(f);
+  });
+  inp.click();
+}
+
+function enterEditMode(){
+  if (state.manualRaw){
+    toast("Mode Raw actif : repassez en « Régénérer » avant d'éditer l'aperçu.", "err");
+    return;
+  }
+  switchView("preview");
+  editing = true;
+  $("editBar").classList.add("on");
+  $("btnEdit").classList.add("active");
+  applyEditState();
+  status("Mode édition : clique sur un texte, un nombre ou une image du rapport pour le modifier.");
+}
+
+function leaveEditMode(msg){
+  editing = false;
+  $("editBar").classList.remove("on");
+  $("btnEdit").classList.remove("active");
+  const d = editFrame();
+  if (d && d.body){
+    d.body.classList.remove("editing");
+    d.querySelectorAll(".rpanel").forEach(p=>p.setAttribute("contenteditable","false"));
+  }
+  if (msg) status(msg);
+}
+
+function sanitizeHtml(html){
+  /* on n'accepte que du contenu visuel : ni script, ni handler inline */
+  try{
+    const doc = new DOMParser().parseFromString("<div>" + html + "</div>", "text/html");
+    const root = doc.body.firstChild;
+    if (!root || !root.innerHTML) return "";
+    root.querySelectorAll("script,iframe,object,embed,link,meta,style,form,input,button").forEach(n=>n.remove());
+    root.querySelectorAll("*").forEach(el=>{
+      Array.from(el.attributes || []).forEach(a=>{
+        const n = a.name.toLowerCase();
+        const v = (a.value || "").trim();
+        if (n.startsWith("on") || n === "style" && /expression|url\s*\(/i.test(v)) el.removeAttribute(a.name);
+        if ((n === "href" || n === "src") && /^\s*(javascript|vbscript|data:text)/i.test(v)) el.removeAttribute(a.name);
+      });
+    });
+    return root.innerHTML;
+  }catch(e){ return ""; }
+}
+
+function commitDirty(){
+  /* enregistre les blocs modifiés (sans quitter le mode édition) */
+  const d = editFrame();
+  let n = 0;
+  if (d){
+    d.querySelectorAll(".rpanel[data-dirty]").forEach(p=>{
+      const id = p.id.replace(/^p-/, "");
+      const html = sanitizeHtml(p.innerHTML);
+      if (html){ state.edits[id] = html; n++; }
+      delete p.dataset.dirty;
+      p.classList.remove("dirty");
+    });
+  }
+  if (n) save();
+  return n;
+}
+
+function validateEdit(){
+  const n = commitDirty();
+  leaveEditMode(n ? "Modifications enregistrées dans le rapport." : "Aucune modification.");
+  if (!state.manualRaw) regenerate();      // rebuild : les blocs édités sont repris tels quels
+  updateStatus(); save(); renderTabs();
+  toast(n ? n + " bloc(s) enregistré(s) dans le rapport." : "Aucune modification à valider.", n ? "ok" : "info");
+}
+
+function cancelEdit(){
+  const d = editFrame();
+  if (d) d.querySelectorAll(".rpanel[data-dirty]").forEach(p=>{
+    delete p.dataset.dirty;
+    p.classList.remove("dirty");
+  });
+  leaveEditMode("Modifications annulées — contenu régénéré.");
+  if (!state.manualRaw) regenerate();      // on jette les modifications non validées
+  toast("Modifications annulées.", "ok");
+}
+
+$("btnEdit").addEventListener("click", ()=> editing ? validateEdit() : enterEditMode());
+$("btnEditOk").addEventListener("click", validateEdit);
+$("btnEditCancel").addEventListener("click", cancelEdit);
+/* après chaque (re)chargement de l'iframe, on réapplique le mode édition */
+$("previewFrame").addEventListener("load", ()=>{ if (editing) applyEditState(); });
+
+/* ============================================================
    7. EXPORT
    ============================================================ */
 async function copyRaw(){
+  if (editing) validateEdit();
   const txt = $("rawEditor").value;
   try{
     await navigator.clipboard.writeText(txt);
@@ -1714,6 +1929,7 @@ async function copyRaw(){
 }
 
 function downloadHtml(){
+  if (editing) validateEdit();
   const html = state.reportHtml || state.generatedHtml;
   const name = (state.meta.societe || "rapport-financier")
     .toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
@@ -1727,6 +1943,7 @@ function downloadHtml(){
 }
 
 function printReport(){
+  if (editing) validateEdit();
   switchView("preview");
   const w = $("previewFrame").contentWindow;
   if (w){ setTimeout(()=>w.print(), 150); }
@@ -1748,7 +1965,7 @@ function writeSave(){
     meta:state.meta, rules:state.rules, rulePreset:state.rulePreset, records:state.records,
     mapping:state.mapping, headerRow:state.headerRow, sheet:state.sheet,
     sheets:state.sheets, fileName:state.fileName, pdfLines:state.pdf.lines,
-    tabs:state.tabs, images:state.images
+    tabs:state.tabs, images:state.images, edits:state.edits
   };
   try{
     localStorage.setItem(LS_KEY, JSON.stringify(payload));
@@ -1782,8 +1999,13 @@ function load(){
     if (typeof d.headerRow === "number") state.headerRow = d.headerRow;
     if (Array.isArray(d.sheets) && d.sheets.length){ state.sheets = d.sheets; state.fileName = d.fileName||""; state.sheet = d.sheet||0; }
     if (Array.isArray(d.pdfLines)) state.pdf.lines = d.pdfLines;
-    if (Array.isArray(d.tabs) && d.tabs.length) state.tabs = d.tabs;
+    if (Array.isArray(d.tabs) && d.tabs.length){
+      state.tabs = d.tabs;
+      /* sessions anciennes : chaque onglet doit pouvoir porter des pages */
+      state.tabs.forEach(t=>{ if (!Array.isArray(t.pages)) t.pages = []; });
+    }
     if (Array.isArray(d.images)) state.images = d.images;
+    if (d.edits && typeof d.edits === "object") state.edits = d.edits;
     return true;
   }catch(e){ return false; }
 }
@@ -1928,15 +2150,39 @@ function renderTabs(){
     box.innerHTML = `<div class="tabrow"><span class="hint" style="margin:2px">Aucun onglet.</span></div>`;
     return;
   }
-  box.innerHTML = state.tabs.map((t,i)=>`
+  box.innerHTML = state.tabs.map((t,i)=>{
+    const pages = Array.isArray(t.pages) ? t.pages : (t.pages = []);
+    const edited = !!state.edits[t.id];
+    return `
     <div class="tabrow ${t.visible?"":"off"}" data-row="${i}">
       <button class="move" data-up="${i}" title="Monter">▲</button>
       <button class="move" data-down="${i}" title="Descendre">▼</button>
       <input type="text" data-lab="${i}" value="${esc(t.label)}" ${t.kind==="builtin"?"":' placeholder="Titre de l\'onglet"'}>
-      <span class="kind">${t.kind==="builtin"?"base":"perso"}</span>
+      <span class="kind">${t.kind==="builtin"?"base":"perso"}${pages.length?` · 📄${pages.length}`:""}</span>
+      ${edited ? `<span class="edited" title="Contenu modifié à la main dans l'aperçu">✏️ modifié
+          <button class="restore" data-unedit="${i}" title="Revenir au contenu généré automatiquement">↺</button></span>` : ""}
+      <button class="move" data-dup="${i}" title="Dupliquer l'onglet">⧉</button>
       <button class="eye" data-eye="${i}" title="Afficher / masquer">${t.visible?"👁":"🚫"}</button>
       <button class="xbtn" data-del="${i}" title="${t.kind==="builtin"?"Masquer l'onglet":"Supprimer l'onglet"}">✕</button>
-    </div>`).join("");
+    </div>
+    <div class="pagesbox" data-pages="${i}">
+      ${pages.map((p,j)=>`
+        <div class="pagerow">
+          <div class="top">
+            <span>📄 ${j+1}</span>
+            <input type="text" data-ptitle="${i}:${j}" value="${esc(p.title||"")}" placeholder="Titre de la page">
+            <button class="move" data-pup="${i}:${j}" title="Monter">▲</button>
+            <button class="move" data-pdown="${i}:${j}" title="Descendre">▼</button>
+            <button class="xbtn" data-pdel="${i}:${j}" title="Supprimer la page">✕</button>
+          </div>
+          <textarea data-pbody="${i}:${j}" placeholder="Texte de la page (une ligne = un paragraphe)&#10;Les sauts de ligne sont conservés.">${esc(p.body||"")}</textarea>
+        </div>`).join("")}
+      <div class="tabsub" style="padding-left:0">
+        <button data-addpage="${i}">＋ Ajouter une page dans cet onglet</button>
+        <span class="hint">Chaque page devient une page imprimée à part (saut de page A4).</span>
+      </div>
+    </div>`;
+  }).join("");
 
   box.querySelectorAll("[data-lab]").forEach(inp=>{
     inp.addEventListener("input", ()=>{
@@ -1951,14 +2197,67 @@ function renderTabs(){
     state.tabs[i].visible = !state.tabs[i].visible;
     renderTabs(); regenerate(); save();
   }));
+  box.querySelectorAll("[data-dup]").forEach(b=> b.addEventListener("click", ()=>{
+    const i = +b.dataset.dup, src = state.tabs[i];
+    const copy = JSON.parse(JSON.stringify(src));
+    copy.id = (src.id || "tab") + "-copie-" + Date.now().toString(36);
+    copy.label = (src.label || "Onglet") + " (copie)";
+    if (!Array.isArray(copy.pages)) copy.pages = [];
+    state.tabs.splice(i+1, 0, copy);
+    if (state.edits[src.id]) state.edits[copy.id] = state.edits[src.id];
+    renderTabs(); regenerate(); save();
+    toast("Onglet dupliqué (pages + édition comprises).", "ok");
+  }));
   box.querySelectorAll("[data-del]").forEach(b=> b.addEventListener("click", ()=>{
     const i = +b.dataset.del;
     if (state.tabs.length <= 1){ toast("Il faut garder au moins un onglet.","err"); return; }
     const t = state.tabs[i];
     if (t.kind === "builtin"){ t.visible = false; toast("Onglet masqué (réinitialisable).","ok"); }
-    else { state.tabs.splice(i,1); toast("Onglet supprimé.","ok"); }
+    else { state.tabs.splice(i,1); delete state.edits[t.id]; toast("Onglet supprimé.","ok"); }
     renderTabs(); regenerate(); save();
   }));
+  box.querySelectorAll("[data-unedit]").forEach(b=> b.addEventListener("click", ()=>{
+    const i = +b.dataset.unedit;
+    delete state.edits[state.tabs[i].id];
+    renderTabs(); regenerate(); save();
+    toast("Contenu régénéré (les modifications manuelles de cet onglet sont perdues).", "ok");
+  }));
+
+  /* --- pages multiples d'un onglet --- */
+  box.querySelectorAll("[data-addpage]").forEach(b=> b.addEventListener("click", ()=>{
+    const i = +b.dataset.addpage;
+    state.tabs[i].pages = state.tabs[i].pages || [];
+    state.tabs[i].pages.push({title:"", body:""});
+    renderTabs(); regenerate(); save();
+    const rows = box.querySelectorAll(`[data-pages="${i}"] textarea`);
+    if (rows.length) rows[rows.length-1].focus();
+  }));
+  box.querySelectorAll("[data-ptitle]").forEach(inp=> inp.addEventListener("input", ()=>{
+    const [i,j] = inp.dataset.ptitle.split(":").map(Number);
+    state.tabs[i].pages[j].title = inp.value; scheduleRegen();
+  }));
+  box.querySelectorAll("[data-pbody]").forEach(ta=> ta.addEventListener("input", ()=>{
+    const [i,j] = ta.dataset.pbody.split(":").map(Number);
+    state.tabs[i].pages[j].body = ta.value; scheduleRegen();
+  }));
+  box.querySelectorAll("[data-pup]").forEach(b=> b.addEventListener("click", ()=>{
+    const [i,j] = b.dataset.pup.split(":").map(Number); movePage(i,j,-1);
+  }));
+  box.querySelectorAll("[data-pdown]").forEach(b=> b.addEventListener("click", ()=>{
+    const [i,j] = b.dataset.pdown.split(":").map(Number); movePage(i,j,1);
+  }));
+  box.querySelectorAll("[data-pdel]").forEach(b=> b.addEventListener("click", ()=>{
+    const [i,j] = b.dataset.pdel.split(":").map(Number);
+    state.tabs[i].pages.splice(j,1);
+    renderTabs(); regenerate(); save(); toast("Page supprimée.","ok");
+  }));
+}
+
+function movePage(i, j, dir){
+  const a = state.tabs[i].pages, k = j + dir;
+  if (k < 0 || k >= a.length) return;
+  [a[j], a[k]] = [a[k], a[j]];
+  renderTabs(); regenerate(); save();
 }
 
 function moveTab(i, dir){
@@ -1979,15 +2278,16 @@ $("btnConfirmTab").addEventListener("click", ()=>{
   const title = $("newTabTitle").value.trim();
   if (!title){ toast("Donnez un titre à l'onglet.","err"); return; }
   const id = "perso-" + Date.now().toString(36);
-  state.tabs.push({id, label:title, kind:"custom", visible:true, body:$("newTabBody").value});
+  state.tabs.push({id, label:title, kind:"custom", visible:true, body:$("newTabBody").value, pages:[]});
   $("newTabForm").style.display = "none";
   renderTabs(); regenerate(); save();
   toast("Onglet « " + title + " » ajouté.","ok");
 });
 $("btnResetTabs").addEventListener("click", ()=>{
   state.tabs = JSON.parse(JSON.stringify(DEFAULT_TABS));
+  state.edits = {};
   renderTabs(); regenerate(); save();
-  toast("Onglets réinitialisés (les personnalisés sont perdus).","ok");
+  toast("Onglets réinitialisés (les personnalisés et éditions sont perdus).","ok");
 });
 
 /* ============================================================

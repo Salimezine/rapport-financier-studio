@@ -40,6 +40,22 @@ Le repli manuel reste disponible : affectation ligne par ligne, ajout rapide, sa
 - Onglets de base : Couverture · Sommaire · Présentation · Bilan · État de résultat · Flux de trésorerie · Notes & Rapport
 - **Couverture enrichie** : société, adresse, **matricule fiscal**, **date de clôture**, période, devise, équilibre.
 - **Images embarquées** : logo, signature, scan… insérés en `data-URI` (rien ne casse, tout s'imprime).
+- **Pages multiples par onglet** : bouton « ＋ Ajouter une page » sous chaque onglet → titre + texte
+  (une ligne = un paragraphe). Chaque page devient une **page imprimée A4 à part** (`page-break-before`),
+  avec son en-tête numéroté. Les pages se réordonnent (↑ ↓) et se suppriment (✕).
+- **Duplication d'onglet** (⧉) : copie complète (contenu + pages + éditions) juste après l'original.
+
+### ✏️ Édition en place de l'aperçu (WYSIWYG)
+- Bouton **✏️ Éditer l'aperçu** (barre du haut) → tous les blocs du rapport deviennent modifiables
+  **directement dans l'aperçu** : texte, titres, nombres des tableaux, légendes…
+- **Images** : un clic sur une image en mode édition ouvre le sélecteur de fichier pour la remplacer.
+- **✔ Valider** enregistre uniquement les blocs réellement touchés (les autres suivent toujours les
+  données importées) · **✖ Annuler** rejette les modifications · **↺ Régénérer** reconstruit tout.
+- Un badge **✏️ modifié ↺** apparaît sur l'onglet concerné : `↺` revient au contenu généré automatiquement.
+- Sécurité : le HTML saisi est **assaini** (scripts, attributs `on*`, `javascript:` retirés ;
+  les images `data:image` sont conservées).
+- **Le Bilan, l'État de résultat et les autres onglets de base gardent leur structure découpée**
+  (Actif / Passif / groupes / sous-totaux) : l'édition se fait par-dessus, sans casser les sections.
 
 ### Raw HTML
 - Deux vues : **Aperçu en live** (iframe) et **Code HTML Raw** (éditeur).
