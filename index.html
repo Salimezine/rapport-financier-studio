@@ -261,8 +261,8 @@
         <div class="body">
           <div class="row">
             <span class="badge neutral" id="recCount">0 ligne</span>
-            <span class="badge neutral" id="sumN">Σ N = 0</span>
-            <span class="badge neutral" id="sumN1">Σ N-1 = 0</span>
+            <span class="badge neutral" id="sumN"></span>
+            <span class="badge neutral" id="sumN1"></span>
           </div>
           <div class="scroller">
             <table class="mini" id="recTable">
@@ -296,19 +296,17 @@
             <button class="btn sm" id="btnAddRule">➕ Rubrique</button>
             <button class="btn sm" id="btnResetRules">↺ Réinitialiser</button>
           </div>
-          <div class="hint"><b>Sous-titre</b> = en-tête de groupe + <b>sous-total automatique</b> dans le rapport (ex. « Actifs courants »). Un compte est rattaché à la rubrique dont le <b>préfixe</b> le plus long correspond ; sinon il va dans « Non classés ».</div>
+          <div class="hint"><b>Sous-titre</b> = en-tête de groupe dans le rapport (ex. « Actifs courants ») — <b>sans somme automatique</b> : les totaux viennent uniquement du fichier. Un compte est rattaché à la rubrique dont le <b>préfixe</b> le plus long correspond ; sinon il va dans « Non classés ».</div>
         </div>
       </details>
 
       <details>
         <summary>4. Contrôle d'équilibre</summary>
         <div class="body" id="balanceBox">
-          <div class="kv"><span>Total Actif (N)</span><b id="bActif">—</b></div>
-          <div class="kv"><span>Total Passif (N)</span><b id="bPassif">—</b></div>
-          <div class="kv"><span>Résultat de l'exercice (N)</span><b id="bResultat">—</b></div>
+          <div id="bTotals"><div class="kv"><span class="muted">Aucune donnée</span><b>—</b></div></div>
           <div class="kv"><span>Écart constaté <small>(saisi par vous)</small></span>
             <input id="bEcartM" inputmode="decimal" placeholder="—" title="Aucun calcul automatique : saisissez l'écart constaté vous-même (0 si équilibré)"></div>
-          <p class="muted" style="margin:6px 0 0;font-size:11.5px">Les montants ci-dessus sont affichés <b>tels quels</b>, sans calcul ni correction automatique.</p>
+          <p class="muted" style="margin:6px 0 0;font-size:11.5px">Seules les lignes <b>« Total » du fichier</b> sont affichées — l'application ne calcule rien (l'écart se saisit à la main).</p>
           <div class="row" style="margin-bottom:0"><span class="badge neutral" id="bBadge">En attente de données</span></div>
         </div>
       </details>
@@ -463,7 +461,7 @@ if (window.pdfjsLib) {
 }
 
 /* ---------- règles d'agrégation (presets) ----------
-   group = sous-titre (affiche un en-tête de groupe + un sous-total automatique)
+   group = sous-titre (en-tête de groupe, sans somme automatique)
    cash  = compte de trésorerie (alimente l'onglet Flux de trésorerie)        */
 const RULE_PRESETS = {
   tunisie: [
@@ -740,7 +738,8 @@ function buildRecords(closeAdv){
   const m = state.mapping;
   if (m.compte<0 && m.libelle<0){ toast("Mapping incomplet : renseignez au moins le Compte ou le Libellé.","err"); return; }
   const out = [];
-  const isTotalRow = s => /^(total|sous[- ]?total|totaux|solde\b|bilan\b)/i.test(String(s||"").trim());
+  const isTotalLabel = s => /^(total|totaux|sous[- ]?total)/i.test(String(s||"").trim());
+  const isHeaderRow  = s => /^(solde\b|bilan\b)/i.test(String(s||"").trim());
   for (let i=state.headerRow+1;i<rows.length;i++){
     const r = rows[i];
     const compte = m.compte>=0 ? r[m.compte] : "";
@@ -750,8 +749,13 @@ function buildRecords(closeAdv){
     const cStr = String(compte==null?"":compte).trim();
     const lStr = String(libelle==null?"":libelle).trim();
     if (!cStr && !lStr) continue;
-    if (isTotalRow(lStr || cStr)) continue;                    // exclut les sous-totaux
-    if (!cStr && lStr && Math.abs(n)<1e-9 && Math.abs(n1)<1e-9) continue;
+    if (isHeaderRow(lStr || cStr)) continue;                  // lignes d'en-tête « Solde » / « Bilan »
+    if (isTotalLabel(lStr || cStr)){                          // ligne de total : reprise TELLE QUELLE, jamais recalculée
+      const sec = secOfLabel(lStr || cStr, "");
+      if (sec) out.push({compte:"", libelle:(lStr || cStr), n, n1, forced:true, section:sec, group:"", total:true});
+      continue;
+    }
+    /* les lignes à 0,00 sont conservées (aucune ligne n'est filtrée pour cause de zéro) */
     out.push({compte:cStr || "—", libelle:lStr || "(sans libellé)", n, n1});
   }
   if (!out.length){
@@ -1223,8 +1227,10 @@ function pdfImportAccounts(){
   return {added, skipped};
 }
 
-/* ---------- import auto : états (Bilan / Résultat) ---------- */
-function pdfImportStatements(){
+/* ---------- import auto : états (Bilan / Résultat) ----------
+   totalsOnly = true → on ne reprend QUE les lignes « Total » et « Résultat »,
+   telles qu'écrites dans le fichier (aucun recalcul côté application).        */
+function pdfImportStatements(totalsOnly){
   let added=0, skipped=0, stmt="", section="ACTIF", group="";
   state.pdf.lines.forEach(l=>{
     const t = String(l.text||"").trim();
@@ -1235,7 +1241,12 @@ function pdfImportStatements(){
     if (/^(état|etat)\s+de\s+r[ée]sultat/i.test(t)){ stmt="ER"; section=""; group=""; return; }
     if (/^(état|etat)\s+des\s+flux/i.test(t) || /^flux de trésorerie/i.test(t)){ stmt="FLUX"; return; }
     if (/^(état|etat)\s+des\s+variations/i.test(t)){ stmt=""; section=""; return; }
-    if (/^note n[°o]|^notes aux/i.test(t)){ stmt=""; section=""; group=""; return; }   // on quitte les états
+    if (/^note n[°o]|^notes aux/i.test(t)){
+      /* Note : on l'importe TELLE QU'ELLE appears dans le PDF, jamais recalculée */
+      const lab = t.replace(/^note\s+n[°o]?\s*/i, "").replace(/^notes aux\s+états\s+financiers/i, "Notes aux états financiers").trim();
+      state.records.push({compte:"", libelle:lab, n:0, n1:0, forced:true, section:"", group:"", total:false});
+      return;
+    }
     if (/^\d{6,12}\b/.test(t)) return;                                                // ligne de compte (notes) : ne pas mélanger
     if (/^produits d'exploitation/i.test(t)){ section="PRODUITS"; group=""; return; }
     if (/^charges d'exploitation/i.test(t)){ section="CHARGES"; group=""; return; }
@@ -1253,17 +1264,21 @@ function pdfImportStatements(){
       if (amts.length) label = t.slice(0, amts[0].start).trim();
     }
     if (!label || label.length < 3){ skipped++; return; }
-    if (/^total/i.test(label)){ skipped++; return; }
+    /* TOTALS et RÉSULTAT : repris TELS QUELS du fichier — plus aucun recalcul */
+    const estTotal = /^total\b|^totaux\b/i.test(label);
+    const estResultat = /^r[ée]sultat\b/i.test(label) && !/(report|exercices ant[ée]rieurs)/i.test(label);
+    if (totalsOnly && !estTotal && !estResultat){ skipped++; return; }
     if (/^moins\s*:/i.test(label)){ n = -Math.abs(n); n1 = -Math.abs(n1); }   // "Moins : amortissements"
-    if (n === 0 && n1 === 0){ skipped++; return; }                            // ligne vide du modèle
-    // sous-total déjà recalculé par l'application (sauf les résultats reportés = vraie rubrique)
-    if (/^r[ée]sultat/i.test(label) && !/(report|exercices ant[ée]rieurs)/i.test(label)){ skipped++; return; }
-    if (!section) { skipped++; return; }
+    /* les lignes à 0,00 sont conservées telles quelles (modèle du fichier) */
+    const sec = (estTotal || estResultat) ? secOfLabel(label, section) : section;
+    if (!sec) { skipped++; return; }
 
     const clean = label.replace(/\s+/g," ").replace(/\s*\d{1,2}$/,"").trim() || label;
-    const dup = state.records.some(r=>r.forced && r.section===section && r.label===clean);
+    const dup = state.records.some(r=>r.forced && r.section===sec && r.label===clean);
     if (dup){ skipped++; return; }
-    state.records.push({compte:"", libelle:clean, n, n1, forced:true, section, group});
+    state.records.push({compte:"", libelle:clean, n, n1, forced:true, section:sec,
+                        group:(estTotal || estResultat) ? "" : group,
+                        total: estTotal || estResultat});
     added++;
   });
   return {added, skipped};
@@ -1278,6 +1293,9 @@ function pdfAutoImport(){
   let msg = "";
   if (acc.added > 0){
     msg = acc.added + " compte(s) importé(s) depuis les notes";
+    /* on reprend aussi les lignes « Total » / « Résultat » du Bilan, telles quelles */
+    const tot = pdfImportStatements(true);
+    if (tot.added) msg += " + " + tot.added + " total(aux) du fichier";
   } else {
     const st = pdfImportStatements();
     msg = st.added + " rubrique(s) importée(s) depuis les états (Bilan / Résultat)";
@@ -1293,8 +1311,33 @@ function pdfAutoImport(){
 
 function hasForcedAndAccount(){
   let a=false,b=false;
-  state.records.forEach(r=>{ if (r.forced) a=true; else if (r.compte && r.compte!=="—") b=true; });
+  state.records.forEach(r=>{ if (r.forced && !r.total) a=true; else if (r.compte && r.compte!=="—") b=true; });
   return a && b;
+}
+
+/* section la plus probable pour une ligne « Total … » / « Résultat … » */
+function secOfLabel(lbl, fallback){
+  const l = String(lbl||"").toLowerCase();
+  if (/actif/.test(l)) return "ACTIF";
+  if (/passif|capitaux|capital|propriet|propri[ée]t|r[ée]serves|report[ée]s/.test(l)) return "PASSIF";
+  if (/charge/.test(l)) return "CHARGES";
+  if (/produit/.test(l)) return "PRODUITS";
+  if (/r[ée]sultat|exercice/.test(l)) return "PASSIF";
+  return fallback || "";
+}
+
+/* lignes « Total … » présentes dans les données importées (repris du fichier) */
+function fileTotals(){
+  const out = [], seen = new Set();
+  state.records.forEach(r=>{
+    const lab = String(r.label || r.libelle || "").trim();
+    if (!/^total\b|^totaux\b/i.test(lab)) return;
+    const k = lab.toLowerCase() + "|" + r.n + "|" + r.n1;
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push({label:lab, n:r.n, n1:r.n1});
+  });
+  return out;
 }
 
 function renderPdfLines(){
@@ -1424,12 +1467,12 @@ function renderRecords(){
       renderRecords(); regenerate(); save();
     });
   });
-  const sN = state.records.reduce((a,r)=>a+r.n,0);
-  const sN1 = state.records.reduce((a,r)=>a+r.n1,0);
   $("recCount").textContent = state.records.length + " ligne(s)";
   setImpStat(state.records.length + " ligne(s)", state.records.length ? "ok" : "neutral");
-  $("sumN").textContent = "Σ N = " + fmt(sN);
-  $("sumN1").textContent = "Σ N-1 = " + fmt(sN1);
+  /* aucun total calculé : on affiche les lignes « Total » du fichier, telles quelles */
+  const tots = fileTotals();
+  $("sumN").textContent = tots.length ? ("📄 " + tots.length + " total(aux) du fichier") : "";
+  $("sumN1").textContent = "";
 }
 
 /* ============================================================
@@ -1441,7 +1484,7 @@ function renderRules(){
   tb.innerHTML = state.rules.map((r,i)=>`
     <tr>
       <td><select data-i="${i}" data-f="section">${sections.map(s=>`<option ${s===r.section?"selected":""}>${s}</option>`).join("")}</select></td>
-      <td><input data-i="${i}" data-f="group" value="${esc(r.group||"")}" title="Sous-titre (facultatif) : ex. « Actifs courants » — crée un en-tête + un sous-total"></td>
+      <td><input data-i="${i}" data-f="group" value="${esc(r.group||"")}" title="Sous-titre (facultatif) : ex. « Actifs courants » — crée un en-tête de groupe, sans somme automatique"></td>
       <td><input data-i="${i}" data-f="label" value="${esc(r.label)}"></td>
       <td><input data-i="${i}" data-f="prefixes" value="${esc(r.prefixes)}" title="Préfixes séparés par des virgules (ex : 41,42)"></td>
       <td style="text-align:center"><input type="checkbox" data-i="${i}" data-f="cash" ${r.cash?"checked":""} title="Compte de trésorerie (flux)"></td>
@@ -1581,18 +1624,16 @@ function reportBlocks(blocks, labN, labN1){
   if (!blocks || !blocks.length) return `<tbody>${empty}</tbody>`;
   const body = blocks.map(blk=>{
     const rows = blk.rows.map(r=>`
-      <tr>
+      <tr${/^total\b|^totaux\b/i.test(r.label) ? ' class="total"' : ""}>
         <th scope="row">${esc(r.label)}</th>
         <td class="num">${fmt(r.n)}</td>
         <td class="num">${fmt(r.n1)}</td>
       </tr>`).join("");
     if (!blk.group) return rows;
-    const gN  = Number(blk.rows.reduce((a,r)=>a+r.n,0).toFixed(4));
-    const gN1 = Number(blk.rows.reduce((a,r)=>a+r.n1,0).toFixed(4));
+    /* en-tête de groupe SEULEMENT : plus de sous-total recalculé par l'application */
     return `
       <tr class="grp"><th colspan="3">${esc(blk.group)}</th></tr>
-      ${rows}
-      <tr class="total"><th scope="row">Total ${esc(blk.group)}</th><td class="num">${fmt(gN)}</td><td class="num">${fmt(gN1)}</td></tr>`;
+      ${rows}`;
   }).join("");
   return `
     <thead>
@@ -1647,12 +1688,9 @@ function builtinPanel(id, c){
     <h2>Présentation</h2>
     <p>${esc(m.presentation || "").replace(/\n/g,"<br>") || "<span class='muted'>Aucune présentation.</span>"}</p>
     <div class="cards">
-      <div class="card"><span>Total Actif</span><b>${fmt(agg.perSection.ACTIF.n)}</b><i>${esc(labN1)} : ${fmt(agg.perSection.ACTIF.n1)}</i></div>
-      <div class="card"><span>Total Passif</span><b>${fmt(agg.perSection.PASSIF.n)}</b><i>${esc(labN1)} : ${fmt(agg.perSection.PASSIF.n1)}</i></div>
-      <div class="card"><span>Résultat de l'exercice</span><b>${fmt(agg.resultat.n)}</b><i>${esc(labN1)} : ${fmt(agg.resultat.n1)}</i></div>
-      <div class="card"><span>Produits</span><b>${fmt(agg.perSection.PRODUITS.n)}</b><i>${esc(labN1)} : ${fmt(agg.perSection.PRODUITS.n1)}</i></div>
-      <div class="card"><span>Charges</span><b>${fmt(agg.perSection.CHARGES.n)}</b><i>${esc(labN1)} : ${fmt(agg.perSection.CHARGES.n1)}</i></div>
-      <div class="card"><span>Trésorerie nette</span><b>${fmt(c.cashTot.n)}</b><i>${esc(labN1)} : ${fmt(c.cashTot.n1)}</i></div>
+      ${fileTotals().length
+        ? fileTotals().map(t=>`<div class="card"><span>${esc(t.label)}</span><b>${fmt(t.n)}</b><i>${esc(labN1)} : ${fmt(t.n1)}</i></div>`).join("")
+        : `<p class="muted">Aucune ligne « Total » dans le fichier importé — les totaux ne sont pas recalculés par l'application.</p>`}
     </div>
     ${c.balanceLine}`;
   }
@@ -1662,18 +1700,11 @@ function builtinPanel(id, c){
     <h2>Bilan — Actif</h2>
     <table>
       ${reportBlocks(agg.blocks.ACTIF, labN, labN1)}
-      <tfoot>
-        <tr class="grand"><th scope="row">TOTAL ACTIF</th><td class="num">${fmt(agg.perSection.ACTIF.n)}</td><td class="num">${fmt(agg.perSection.ACTIF.n1)}</td></tr>
-      </tfoot>
     </table>
 
     <h2>Bilan — Passif</h2>
     <table>
       ${reportBlocks(agg.blocks.PASSIF, labN, labN1)}
-      <tfoot>
-        <tr class="resultat"><th scope="row">Résultat de l'exercice</th><td class="num">${fmt(agg.resultat.n)}</td><td class="num">${fmt(agg.resultat.n1)}</td></tr>
-        <tr class="grand"><th scope="row">TOTAL PASSIF</th><td class="num">${fmt(agg.perSection.PASSIF.n + agg.resultat.n)}</td><td class="num">${fmt(agg.perSection.PASSIF.n1 + agg.resultat.n1)}</td></tr>
-      </tfoot>
     </table>
     ${c.balanceLine}
     ${c.uncHtml}
@@ -1685,25 +1716,14 @@ function builtinPanel(id, c){
     <h2>État de résultat — Charges</h2>
     <table>
       ${reportBlocks(agg.blocks.CHARGES, labN, labN1)}
-      <tfoot><tr class="total"><th scope="row">Total charges</th><td class="num">${fmt(agg.perSection.CHARGES.n)}</td><td class="num">${fmt(agg.perSection.CHARGES.n1)}</td></tr></tfoot>
     </table>
 
     <h2>État de résultat — Produits</h2>
     <table>
       ${reportBlocks(agg.blocks.PRODUITS, labN, labN1)}
-      <tfoot><tr class="total"><th scope="row">Total produits</th><td class="num">${fmt(agg.perSection.PRODUITS.n)}</td><td class="num">${fmt(agg.perSection.PRODUITS.n1)}</td></tr></tfoot>
     </table>
-
-    <table>
-      <tbody>
-        <tr class="resultat"><th scope="row">RÉSULTAT DE L'EXERCICE (Produits − Charges)</th><td class="num">${fmt(agg.resultat.n)}</td><td class="num">${fmt(agg.resultat.n1)}</td></tr>
-      </tbody>
-    </table>
-    ${agg.resultat.n > 0
-      ? `<p class="ok">✔ Résultat positif de ${fmt(agg.resultat.n)} ${esc(m.devise||"")}.</p>`
-      : agg.resultat.n < 0
-      ? `<p class="ko">✘ Résultat déficitaire de ${fmt(Math.abs(agg.resultat.n))} ${esc(m.devise||"")}.</p>`
-      : `<p class="muted">Résultat nul de l'exercice : produits = charges.</p>`}`;
+    <p class="muted">Totaux et résultat : uniquement les lignes présentes dans le fichier importé (aucun recalcul automatique).</p>
+    ${c.balanceLine}`;
   }
 
   if (id === "tresorerie"){
@@ -1711,12 +1731,8 @@ function builtinPanel(id, c){
     <h2>Flux de trésorerie — variation des comptes de trésorerie</h2>
     <table>
       ${reportFlatTable("Comptes de trésorerie", c.cashRows, labN, labN1)}
-      <tfoot>
-        <tr class="grand"><th scope="row">SOLDE DE TRÉSORERIE</th><td class="num">${fmt(c.cashTot.n)}</td><td class="num">${fmt(c.cashTot.n1)}</td></tr>
-        <tr class="total"><th scope="row">Variation sur l'exercice (${esc(labN)} − ${esc(labN1)})</th><td class="num">${fmt(c.cashTot.n - c.cashTot.n1)}</td><td class="num">—</td></tr>
-      </tfoot>
     </table>
-    <p class="muted">Méthode : variation des soldes de trésorerie entre l'exercice ${esc(labN)} et ${esc(labN1)}, agrégée par rubrique de trésorerie (caisse, banques, VMP).</p>`;
+    <p class="muted">Soldes tels qu'importés du fichier, agrégés par rubrique de trésorerie (caisse, banques, VMP) — aucun total recalculé.</p>`;
   }
 
   if (id === "notes"){
@@ -1732,13 +1748,11 @@ function builtinPanel(id, c){
     <h3>3. Contrôles automatiques</h3>
     <table>
       <tbody>
-        <tr><th scope="row">Total Actif (${esc(labN)})</th><td class="num">${fmt(agg.perSection.ACTIF.n)}</td></tr>
-        <tr><th scope="row">Total Passif (${esc(labN)})</th><td class="num">${fmt(agg.perSection.PASSIF.n)}</td></tr>
-        <tr><th scope="row">Résultat de l'exercice</th><td class="num">${fmt(agg.resultat.n)}</td></tr>
         <tr class="total"><th scope="row">Écart constaté (saisi manuellement)</th><td class="num">${state.ecartManuel===""||state.ecartManuel==null ? "—" : fmt(parseNum(state.ecartManuel))}</td></tr>
         ${agg.unclassified.count ? `<tr><th scope="row">Comptes non classés</th><td class="num">${agg.unclassified.count} ligne(s)</td></tr>` : ""}
       </tbody>
     </table>
+    <p class="muted">Aucun montant n'est recalculé ici : seules les lignes du fichier importé sont affichées.</p>
     ${c.balanceLine}
     <p class="muted">Document généré le ${esc(c.now)} à partir de ${esc(state.fileName || "données saisies manuellement")}.</p>
     <button class="printbtn" onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button>`;
@@ -2034,11 +2048,15 @@ function regenerate(){
 }
 
 function updateBalancePanel(){
-  const agg = buildAggregates();
-  /* montants bruts uniquement — pas de calcul d'écart automatique */
-  $("bActif").textContent = fmt(agg.perSection.ACTIF.n);
-  $("bPassif").textContent = fmt(agg.perSection.PASSIF.n);
-  $("bResultat").textContent = fmt(agg.resultat.n);
+  buildAggregates();
+  /* montants du FICHIER uniquement : les lignes « Total » importées, jamais recalculées */
+  const tots = fileTotals();
+  const listEl = $("bTotals");
+  if (listEl){
+    listEl.innerHTML = tots.length
+      ? tots.map(t=>`<div class="kv"><span>${esc(t.label)}</span><b>${fmt(t.n)}</b></div>`).join("")
+      : `<div class="kv"><span class="muted">Aucune ligne « Total » dans le fichier</span><b>—</b></div>`;
+  }
   const inp = $("bEcartM");
   if (inp && document.activeElement !== inp) inp.value = state.ecartManuel || "";
   const badge = $("bBadge");
