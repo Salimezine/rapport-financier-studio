@@ -16,6 +16,11 @@ fichier **Excel (`.xlsx`, `.xls`), CSV (`.csv`) ou PDF (`.pdf`)** d'états finan
 | **PDF** | [pdf.js](https://mozilla.github.io/pdf.js/) (CDN) — extraction du texte **avec les positions des cellules** (colonnes repérées par coordonnée X, fiable même quand un montant contient la référence de note : `13 (26 960,872)`), détection automatique des **métadonnées** (société, matricule fiscal, adresse, date de clôture, devise, millésimes N / N-1) et **import en un clic** ⚡ |
 
 ### Import PDF en un clic ⚡
+- **Choix des pages du PDF** : après l'import, les **vignettes des pages** apparaissent → clique pour
+  cocher celle(s) à recopier (Bilan original, rapport signé…), choisis l'onglet, **➕ Ajouter les pages
+  cochées**. La page est recopiée en image nette (A4) et devient une **page imprimée à part** dans l'onglet.
+- **⚡ Import automatique** : société, matricule fiscal, clôture, colonnes N / N-1, puis comptes des
+  notes (ou rubriques des états en repli). **📇 Comptes** / **📊 États** pour choisir la source.
 | Bouton | Rôle |
 |---|---|
 | **⚡ Import automatique** | Détecte l'en-tête + les colonnes, puis importe les **comptes détaillés des notes** (dé-dupliqués par numéro de compte) ; à défaut, les **rubriques des états** (Bilan / État de résultat) |
@@ -57,7 +62,9 @@ Le repli manuel reste disponible : affectation ligne par ligne, ajout rapide, sa
 - **Le Bilan, l'État de résultat et les autres onglets de base gardent leur structure découpée**
   (Actif / Passif / groupes / sous-totaux) : l'édition se fait par-dessus, sans casser les sections.
 
-### Raw HTML
+### Raw HTML (mode avancé ⚙️)
+- **Interface simple par défaut** : seul l'**Aperçu** est affiché ; le code brut se cache derrière le
+  bouton **⚙️ Avancé** (inutile pour un usage classique — l'édition se fait dans l'aperçu).
 - Deux vues : **Aperçu en live** (iframe) et **Code HTML Raw** (éditeur).
 - Boutons : **Copier Raw**, **Télécharger `.html`**, **Appliquer Raw**, **Régénérer**.
 - Le HTML généré est **complet** (`<!doctype html>…`), **CSS/JS inline**, toutes les saisies sont
