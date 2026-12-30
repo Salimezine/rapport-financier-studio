@@ -4,32 +4,35 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BS Conseil — Rapport financier (Excel/CSV/PDF → HTML autonome)</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Ctext%20y='.9em'%20font-size='90'%3E%F0%9F%93%8A%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,600;1,6..72,500&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='10'%20fill='%231c2321'/%3E%3Ctext%20x='32'%20y='43'%20font-family='Georgia,serif'%20font-style='italic'%20font-size='27'%20fill='%23f5efe0'%20text-anchor='middle'%3EBS%3C/text%3E%3C/svg%3E">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
   :root{
-    --bg:#f3f5f9; --panel:#ffffff; --panel2:#edf1f7; --line:#d5deeb;
-    --txt:#17263d; --muted:#54657e; --accent:#2563eb; --accent2:#0d7a55;
+    --bg:#f7f5f0; --panel:#ffffff; --panel2:#f1efe7; --line:#e0dbcd;
+    --txt:#1c2321; --muted:#68736d; --accent:#166534; --accent2:#15803d;
     --warn:#b45309; --danger:#dc2626;
-    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+    --mono:"IBM Plex Mono",Consolas,"Liberation Mono",Menlo,monospace;
   }
   *{box-sizing:border-box}
   html,body{height:100%}
-  body{margin:0;font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt)}
+  body{margin:0;font:14px/1.55 "Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt)}
   button,input,select,textarea{font:inherit;color:inherit}
   .app{display:flex;flex-direction:column;height:100vh}
 
   /* ---------- topbar ---------- */
-  .topbar{display:flex;align-items:center;gap:14px;padding:10px 16px;background:linear-gradient(180deg,#ffffff,#e9eef6);border-bottom:1px solid var(--line);flex-wrap:wrap}
-  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px}
-  .brand .logo{width:28px;height:28px;border-radius:7px;background:linear-gradient(135deg,var(--accent),#8b5cf6);display:grid;place-items:center;font-size:15px}
+  .topbar{display:flex;align-items:center;gap:14px;padding:10px 16px;background:#fffdf8;border-bottom:2px solid #1c2321;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;font-family:Georgia,"Newsreader",serif;font-size:19px}
+  .brand .logo{width:30px;height:30px;border-radius:5px;background:#1c2321;color:#f5efe0;display:grid;place-items:center;font-size:14px;font-family:Georgia,"Newsreader",serif;font-style:italic;letter-spacing:.5px}
   .brand small{display:block;font-weight:500;color:var(--muted);font-size:11px}
   .spacer{flex:1}
-  .btn{background:var(--panel2);border:1px solid var(--line);color:var(--txt);padding:7px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;transition:.15s}
-  .btn:hover{border-color:var(--accent);background:#dce6f2}
+  .btn{background:var(--panel2);border:1px solid var(--line);color:var(--txt);padding:7px 14px;border-radius:5px;cursor:pointer;white-space:nowrap;transition:.15s}
+  .btn:hover{border-color:#1c2321;background:#e9e6db}
   .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-  .btn.primary:hover{filter:brightness(1.1)}
+  .btn.primary:hover{background:#14532d}
   .btn.ghost{background:transparent}
   .btn.sm{padding:4px 8px;font-size:12px;border-radius:6px}
   .btn.danger:hover{border-color:var(--danger);color:var(--danger)}
@@ -55,7 +58,7 @@
   #dropOverlay{position:fixed;inset:0;z-index:999;background:rgba(8,13,22,.88);
     display:flex;align-items:center;justify-content:center;pointer-events:none}
   #dropOverlay[hidden]{display:none}
-  #dropOverlay .dropcard{border:3px dashed var(--accent);border-radius:16px;padding:34px 48px;
+  #dropOverlay .dropcard{border:3px dashed var(--accent);border-radius:8px;padding:34px 48px;
     text-align:center;background:var(--panel);color:var(--txt);font-size:19px;font-weight:700;
     box-shadow:0 18px 50px rgba(0,0,0,.55)}
   #dropOverlay .dropcard small{display:block;margin-top:9px;font-size:13px;color:var(--muted);font-weight:400}
@@ -70,22 +73,22 @@
   .dot.err{background:var(--danger)} .dot.warn{background:var(--warn)}
 
   /* ---------- sidebar blocks ---------- */
-  details{background:var(--panel2);border:1px solid var(--line);border-radius:10px;margin-bottom:10px;overflow:hidden}
-  summary{cursor:pointer;padding:9px 12px;font-weight:600;font-size:13px;list-style:none;display:flex;align-items:center;gap:8px;user-select:none}
+  details{background:var(--panel2);border:1px solid var(--line);border-radius:6px;margin-bottom:10px;overflow:hidden}
+  summary{cursor:pointer;padding:10px 12px;font-weight:600;font-size:12px;letter-spacing:.7px;text-transform:uppercase;list-style:none;display:flex;align-items:center;gap:8px;user-select:none}
   summary::-webkit-details-marker{display:none}
   summary::before{content:"▸";color:var(--accent);transition:.15s}
   details[open] summary::before{transform:rotate(90deg)}
   .body{padding:4px 12px 12px;border-top:1px solid var(--line)}
   .row{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
   .row label{color:var(--muted);font-size:12px;min-width:88px}
-  .field{flex:1;min-width:0;background:#ffffff;border:1px solid var(--line);border-radius:7px;padding:6px 8px;outline:none}
+  .field{flex:1;min-width:0;background:#ffffff;border:1px solid var(--line);border-radius:4px;padding:6px 8px;outline:none}
   .field:focus{border-color:var(--accent)}
   select.field{cursor:pointer}
   textarea.field{resize:vertical;min-height:70px;line-height:1.45}
   .hint{color:var(--muted);font-size:11.5px;margin-top:6px}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700}
-  .badge.ok{background:rgba(13,122,85,.12);color:var(--accent2);border:1px solid rgba(13,122,85,.45)}
+  .badge.ok{background:rgba(21,128,61,.12);color:var(--accent2);border:1px solid rgba(21,128,61,.45)}
   .badge.ko{background:rgba(220,38,38,.10);color:var(--danger);border:1px solid rgba(220,38,38,.45)}
   .badge.neutral{background:rgba(84,101,126,.10);color:var(--muted);border:1px solid var(--line)}
   .kv{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--line);font-size:13px}
@@ -98,11 +101,11 @@
   table.mini input,table.mini select{width:100%;background:#ffffff;border:1px solid var(--line);border-radius:5px;padding:3px 5px;font-size:12px;outline:none}
   table.mini input:focus,table.mini select:focus{border-color:var(--accent)}
   table.mini td.num input{text-align:right;font-variant-numeric:tabular-nums}
-  .scroller{max-height:230px;overflow:auto;margin-top:6px;border:1px solid var(--line);border-radius:8px}
+  .scroller{max-height:230px;overflow:auto;margin-top:6px;border:1px solid var(--line);border-radius:6px}
   .xbtn{background:none;border:0;color:var(--muted);cursor:pointer;font-size:14px;padding:0 4px}
   .xbtn:hover{color:var(--danger)}
 
-  .pdflines{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+  .pdflines{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:6px;margin-top:8px}
   .pdline{display:flex;gap:6px;align-items:center;padding:4px 6px;border-bottom:1px solid #dde5f0}
   .pdline input[type=text]{flex:1;min-width:0;background:transparent;border:1px solid transparent;border-radius:5px;padding:3px 5px;font-size:12px;outline:none}
   .pdline input[type=text]:focus{background:#ffffff;border-color:var(--accent)}
@@ -113,16 +116,16 @@
   .pdfpages{margin-top:10px;border-top:1px dashed var(--line);padding-top:4px}
   .pthumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;max-height:230px;overflow-y:auto;padding:2px}
   .pthumbs .hint{padding:6px 0}
-  .pthumb{position:relative;background:#ffffff;border:2px solid var(--line);border-radius:7px;padding:0;cursor:pointer;overflow:hidden;line-height:0;transition:.15s}
+  .pthumb{position:relative;background:#ffffff;border:2px solid var(--line);border-radius:4px;padding:0;cursor:pointer;overflow:hidden;line-height:0;transition:.15s}
   .pthumb img{width:78px;height:auto;display:block;opacity:.9}
   .pthumb span{position:absolute;left:0;bottom:0;background:rgba(6,10,18,.82);color:#d7e3f7;font-size:11.5px;padding:1px 5px;border-top-right-radius:5px;line-height:1.5}
   .pthumb:hover{border-color:var(--accent)}
-  .pthumb.sel{border-color:var(--accent2);box-shadow:0 0 0 2px rgba(13,122,85,.35)}
+  .pthumb.sel{border-color:var(--accent2);box-shadow:0 0 0 2px rgba(21,128,61,.35)}
   .pthumb.sel span{background:var(--accent2);color:#fff;font-weight:700}
   .pthumb.sel::after{content:"✔";position:absolute;top:1px;right:3px;color:var(--accent2);font-size:12px;text-shadow:0 0 3px #fff}
 
   /* gestionnaire d'onglets */
-  .tablist{border:1px solid var(--line);border-radius:8px;margin-top:8px;overflow:hidden}
+  .tablist{border:1px solid var(--line);border-radius:6px;margin-top:8px;overflow:hidden}
   .tabrow{display:flex;gap:6px;align-items:center;padding:5px 7px;border-bottom:1px solid #dde5f0}
   .tabrow:last-child{border-bottom:0}
   .tabrow input[type=text]{flex:1;min-width:0;background:#ffffff;border:1px solid var(--line);border-radius:5px;padding:3px 6px;font-size:12px;outline:none}
@@ -132,7 +135,7 @@
   .tabrow .eye{background:#ffffff;border:1px solid var(--line);border-radius:5px;cursor:pointer;font-size:12px;padding:2px 6px}
   .tabrow.off{opacity:.45}
   .tabrow .kind{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 4px;flex:none}
-  .tabrow .edited{font-size:10px;background:rgba(13,122,85,.12);color:var(--accent2);border:1px solid rgba(13,122,85,.45);border-radius:4px;padding:1px 5px;flex:none;cursor:help;display:inline-flex;align-items:center;gap:3px}
+  .tabrow .edited{font-size:10px;background:rgba(21,128,61,.12);color:var(--accent2);border:1px solid rgba(21,128,61,.45);border-radius:4px;padding:1px 5px;flex:none;cursor:help;display:inline-flex;align-items:center;gap:3px}
   .tabrow .edited .restore{background:transparent;border:0;color:var(--accent2);cursor:pointer;font-size:11px;padding:0 2px}
   .tabrow .edited .restore:hover{text-decoration:underline}
   .tabsub{display:flex;gap:6px;align-items:center;padding:2px 7px 6px 46px;border-bottom:1px solid #dde5f0;background:#f4f7fb}
@@ -165,7 +168,7 @@
   .imgrow .fname{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
   .toast{position:fixed;bottom:52px;left:50%;transform:translateX(-50%) translateY(20px);background:#17263d;border:1px solid var(--accent);
-    color:#f1f5f9;padding:9px 16px;border-radius:9px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:80vw;text-align:center}
+    color:#f1f5f9;padding:9px 16px;border-radius:6px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:80vw;text-align:center}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   .toast.err{border-color:var(--danger)}
   .toast.ok{border-color:var(--accent2)}
@@ -196,16 +199,16 @@
       <div>BS Conseil<small>Rapports financiers — Excel / CSV / PDF → HTML autonome + impression A4</small></div>
     </div>
 
-    <label class="btn filelabel">📂 Importer Excel / CSV
+    <label class="btn filelabel">Importer Excel / CSV
       <input type="file" id="fileExcel" accept=".xlsx,.xls,.csv">
     </label>
-    <label class="btn filelabel">📄 Importer PDF
+    <label class="btn filelabel">Importer PDF
       <input type="file" id="filePdf" accept=".pdf">
     </label>
-    <button class="btn ghost" id="btnDemo" title="Charger un jeu d'exemple équilibré">🧪 Exemple</button>
+    <button class="btn ghost" id="btnDemo" title="Charger un jeu d'exemple équilibré">Exemple</button>
     <div class="spacer"></div>
-    <button class="btn primary" id="btnGenerate">⚙️ Générer le rapport</button>
-    <button class="btn" id="btnPrint">🖨️ Imprimer / PDF</button>
+    <button class="btn primary" id="btnGenerate">Générer le rapport</button>
+    <button class="btn" id="btnPrint">Imprimer / PDF</button>
   </header>
 
   <div class="workspace">
@@ -222,12 +225,12 @@
           </div>
           <div class="row">
             <span class="badge neutral" id="impStat">en attente</span>
-            <button class="btn sm primary" id="btnBuild" style="flex:1">🧱 Construire les données</button>
+            <button class="btn sm primary" id="btnBuild" style="flex:1">Construire les données</button>
           </div>
           <div class="hint" id="impHint">Importez un Excel/CSV : les colonnes (<b>Compte</b>, <b>Libellé</b>, <b>N</b>, <b>N-1</b>) sont détectées <b>tout seul</b> et les lignes sont construites automatiquement.</div>
 
           <details id="advImport">
-            <summary>⚙️ Réglages avancés : feuille, en-tête, colonnes</summary>
+            <summary>Réglages avancés : feuille, en-tête, colonnes</summary>
             <div class="body" style="padding-top:8px">
               <div class="row">
                 <label>Feuille</label>
@@ -238,7 +241,7 @@
                 <select class="field" id="headerRowSel"></select>
               </div>
               <div class="row">
-                <button class="btn sm" id="btnAuto">🔎 Détection automatique</button>
+                <button class="btn sm" id="btnAuto"> Détection automatique</button>
                 <span class="hint" style="margin:0">réanalyse le fichier</span>
               </div>
               <div class="hint">Mapping des colonnes :</div>
@@ -270,7 +273,7 @@
           <div class="hint">Ajout rapide (une ligne = <code>compte libellé N N-1</code>) :</div>
           <textarea class="field" id="quickAdd" placeholder="218300 Immobilisations corporelles 250000 240000&#10;411000 Clients 120000 110000" style="min-height:56px;font-family:var(--mono);font-size:12px"></textarea>
           <div class="row"><button class="btn sm" id="btnQuickAdd">➕ Ajouter les lignes</button>
-            <button class="btn sm danger" id="btnClearRec">🗑 Tout effacer</button></div>
+            <button class="btn sm danger" id="btnClearRec">Tout effacer</button></div>
         </div>
       </details>
 
@@ -286,7 +289,7 @@
             </select>
           </div>
           <table class="mini" id="ruleTable">
-            <thead><tr><th style="width:84px">Section</th><th style="width:96px">Sous-titre</th><th>Rubrique</th><th style="width:96px">Préfixes</th><th style="width:26px" title="Compte de trésorerie">💰</th><th style="width:22px"></th></tr></thead>
+            <thead><tr><th style="width:84px">Section</th><th style="width:96px">Sous-titre</th><th>Rubrique</th><th style="width:96px">Préfixes</th><th style="width:26px" title="Compte de trésorerie">Trés.</th><th style="width:22px"></th></tr></thead>
             <tbody></tbody>
           </table>
           <div class="row">
@@ -312,24 +315,24 @@
         <summary>5. PDF : import intelligent</summary>
         <div class="body">
           <div class="row">
-            <button class="btn sm" id="btnPdfExtract">🔍 Extraire le texte</button>
+            <button class="btn sm" id="btnPdfExtract">Extraire le texte</button>
             <span class="badge neutral" id="pdfStat">aucun PDF</span>
           </div>
           <div class="row" style="margin-top:4px">
-            <button class="btn sm primary" id="btnPdfAuto" style="flex:1">⚡ Import automatique</button>
+            <button class="btn sm primary" id="btnPdfAuto" style="flex:1">Import automatique</button>
           </div>
           <div class="row">
-            <button class="btn sm" id="btnPdfAccounts">📇 Comptes (notes)</button>
-            <button class="btn sm" id="btnPdfStmts">📊 États (Bilan / Résultat)</button>
+            <button class="btn sm" id="btnPdfAccounts">Comptes (notes)</button>
+            <button class="btn sm" id="btnPdfStmts">États (Bilan / Résultat)</button>
           </div>
-          <div class="hint"><b>⚡ Import automatique</b> : détecte la société, le matricule fiscal, la période et les colonnes (2026 / 2025), puis importe les <b>comptes détaillés des notes</b> — ou à défaut les <b>rubriques des états</b>. <b>📇</b> et <b>📊</b> permettent de choisir la source (ne pas mélanger les deux : double comptage).</div>
+          <div class="hint"><b>Import automatique</b> : détecte la société, le matricule fiscal, la période et les colonnes (2026 / 2025), puis importe les <b>comptes détaillés des notes</b> — ou à défaut les <b>rubriques des états</b>. <b>Ces deux boutons</b> permettent de choisir la source (ne pas mélanger les deux : double comptage).</div>
 
           <div class="pdfpages">
-            <div class="hint" style="margin-top:12px"><b>📄 Pages du PDF → un onglet</b> : clique sur les pages à recopier (le Bilan original, un rapport signé…), choisis l'onglet, c'est tout.</div>
+            <div class="hint" style="margin-top:12px"><b>Pages du PDF → un onglet</b> : clique sur les pages à recopier (le Bilan original, un rapport signé…), choisis l'onglet, c'est tout.</div>
             <div class="pthumbs" id="pdfThumbs"><span class="hint">Importez d'abord un fichier PDF : les pages apparaîtront ici.</span></div>
             <div class="row" style="margin-top:6px">
               <select class="field" id="pdfPageTab" style="flex:1;min-width:0" title="Onglet de destination"></select>
-              <button class="btn sm primary" id="btnPdfPages">➕ Ajouter les pages cochées</button>
+              <button class="btn sm primary" id="btnPdfPages">+ Ajouter les pages cochées</button>
             </div>
             <div class="hint" id="pdfPagesHint">Aucun PDF chargé.</div>
             <div class="hint" id="pdfUncertain" style="color:var(--warn);font-weight:600"></div>
@@ -338,8 +341,8 @@
           <div class="hint" style="margin-top:12px">Affectation ligne par ligne (optionnelle) :</div>
           <div class="pdflines" id="pdfLines"><div class="pdline"><span class="hint" style="margin:4px">Aucune ligne extraite.</span></div></div>
           <div class="row">
-            <button class="btn sm primary" id="btnPdfApply">✅ Appliquer les affectations</button>
-            <button class="btn sm" id="btnPdfAll">⬇ Tout → Rapport</button>
+            <button class="btn sm primary" id="btnPdfApply">Appliquer les affectations</button>
+            <button class="btn sm" id="btnPdfAll">Tout affecter au rapport</button>
           </div>
           <div class="hint">Saisie manuelle (PDF scanné / non extractible) :</div>
           <textarea class="field" id="manualEntry" placeholder="compte libellé N N-1" style="min-height:56px;font-family:var(--mono);font-size:12px"></textarea>
@@ -395,7 +398,7 @@
       <details>
         <summary>8. Images &amp; pièces jointes</summary>
         <div class="body">
-          <label class="btn sm filelabel" style="width:100%;justify-content:center">🖼 Ajouter une image (logo, signature, scan…)
+          <label class="btn sm filelabel" style="width:100%;justify-content:center">Ajouter une image (logo, signature, scan…)
             <input type="file" id="fileImage" accept="image/*" multiple>
           </label>
           <div class="hint">L'image est <b>intégrée telle quelle</b> (data-URI) dans le HTML final : rien ne casse, rien ne se perd, et elle s'imprime avec le rapport. Choisissez l'onglet qui l'accueille.</div>
@@ -409,16 +412,16 @@
     <main class="stage">
       <div class="stage-toolbar">
         <div class="seg">
-          <button id="tabPreview" class="active">👁 Aperçu en direct</button>
+          <button id="tabPreview" class="active">Aperçu en direct</button>
           <span class="advtools">
             <button id="tabRaw">&lt;/&gt; Code HTML Raw</button>
           </span>
         </div>
         <div class="spacer"></div>
-        <button class="btn sm primary" id="btnEdit" title="Modifier directement les textes, nombres et images de l'aperçu">✏️ Éditer l'aperçu</button>
+        <button class="btn sm primary" id="btnEdit" title="Modifier directement les textes, nombres et images de l'aperçu">Éditer l'aperçu</button>
         <button class="btn sm" id="btnDownload">⬇ Télécharger .html</button>
-        <button class="btn sm" id="btnCopy">📋 Copier Raw</button>
-        <button class="btn sm" id="btnAdv" title="Outils avancés : code HTML brut, appliquer, régénérer">⚙️ Avancé</button>
+        <button class="btn sm" id="btnCopy">Copier Raw</button>
+        <button class="btn sm" id="btnAdv" title="Outils avancés : code HTML brut, appliquer, régénérer">Avancé</button>
         <span class="advtools">
           <button class="btn sm" id="btnApplyRaw" title="Injecter le code de l'éditeur dans l'aperçu">⬅ Appliquer Raw</button>
           <button class="btn sm" id="btnRegen" title="Reconstruire le code depuis les données">↺ Régénérer</button>
@@ -796,7 +799,7 @@ function autoBuild(){
     " · <b>Libellé</b> = " + esc(nm(m.libelle)) +
     " · <b>N</b> = " + esc(nm(m.n)) +
     " · <b>N-1</b> = " + esc(nm(m.n1)) +
-    ". À corriger dans « ⚙️ Réglages avancés » si besoin.";
+    ". À corriger dans « Réglages avancés » si besoin.";
   /* si les colonnes sont des millésimes (2026 / 2025) et que les libellés sont
      encore les valeurs par défaut, on les prend automatiquement */
   const labN = nm(m.n), labN1 = nm(m.n1);
@@ -810,7 +813,7 @@ function autoBuild(){
   if (m.compte < 0 && m.libelle < 0){
     openAdvancedImport();
     setImpStat("colonnes à choisir", "ko");
-    toast("Colonnes non détectées : choisissez-les dans « ⚙️ Réglages avancés ».", "err");
+    toast("Colonnes non détectées : choisissez-les dans « Réglages avancés ».", "err");
     status("Mapping automatique impossible — sélection manuelle requise.", "warn");
     return false;
   }
@@ -1003,7 +1006,7 @@ function fillPdfTabSelect(){
 }
 
 async function addPdfPagesToTab(){
-  if (!state.pdfDoc){ toast("Importez d'abord un fichier PDF (🔍 Extraire le texte / ⚡ Import automatique).","err"); return; }
+  if (!state.pdfDoc){ toast("Importez d'abord un fichier PDF (Extraire le texte / Import automatique).","err"); return; }
   const nums = selectedPdfPages();
   if (!nums.length){ toast("Coche au moins une page ci-dessus.","err"); return; }
   const tab = state.tabs.find(t=>t.id === $("pdfPageTab").value);
@@ -1650,7 +1653,7 @@ function renderRecords(){
   setImpStat(state.records.length + " ligne(s)", state.records.length ? "ok" : "neutral");
   /* aucun total calculé : on affiche les lignes « Total » du fichier, telles quelles */
   const tots = fileTotals();
-  $("sumN").textContent = tots.length ? ("📄 " + tots.length + " total(aux) du fichier") : "";
+  $("sumN").textContent = tots.length ? (tots.length + " total(aux) du fichier") : "";
 }
 
 /* ============================================================
@@ -1853,7 +1856,7 @@ function builtinPanel(id, c){
           <div><span>Rubriques</span><b>${state.rules.length}</b></div>
           ${(state.ecartManuel===""||state.ecartManuel==null) ? "" : `<div><span>Équilibre</span><b>${Math.abs(parseNum(state.ecartManuel))<0.01 ? "OK (écart saisi = 0)" : "écart saisi : " + fmt(parseNum(state.ecartManuel))}</b></div>`}
         </div>
-        <button class="printbtn" onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button>
+        <button class="printbtn" onclick="window.print()">Imprimer / Enregistrer en PDF</button>
       </div>
     </div>
     ${c.balanceLine ? `<div class="coverbal">${c.balanceLine}</div>` : ""}`;
@@ -1938,7 +1941,7 @@ function builtinPanel(id, c){
     </table>
     ${c.balanceLine}
     <p class="muted">Document généré le ${esc(c.now)} à partir de ${esc(state.fileName || "données saisies manuellement")}.</p>
-    <button class="printbtn" onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button>`;
+    <button class="printbtn" onclick="window.print()">Imprimer / Enregistrer en PDF</button>`;
   }
   return `<h2>${esc(id)}</h2>`;
 }
@@ -2067,7 +2070,7 @@ ${inner}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Ctext%20y='.9em'%20font-size='90'%3E%F0%9F%93%8A%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='10'%20fill='%231c2321'/%3E%3Ctext%20x='32'%20y='43'%20font-family='Georgia,serif'%20font-style='italic'%20font-size='27'%20fill='%23f5efe0'%20text-anchor='middle'%3EBS%3C/text%3E%3C/svg%3E">
 <style>
   :root{--ink:#16202f;--soft:#5b6b84;--line:#d5deeb;--brand:#1e40af;--bg:#fff;--ok:#12805c;--ko:#c0392b;}
   *{box-sizing:border-box}
@@ -2784,18 +2787,18 @@ function renderTabs(){
       <button class="move" data-up="${i}" title="Monter">▲</button>
       <button class="move" data-down="${i}" title="Descendre">▼</button>
       <input type="text" data-lab="${i}" value="${esc(t.label)}" ${t.kind==="builtin"?"":' placeholder="Titre de l\'onglet"'}>
-      <span class="kind">${t.kind==="builtin"?"base":"perso"}${pages.length?` · 📄${pages.length}`:""}</span>
+      <span class="kind">${t.kind==="builtin"?"base":"perso"}${pages.length?` · ${pages.length} p.`:""}</span>
       ${edited ? `<span class="edited" title="Contenu modifié à la main dans l'aperçu">✏️ modifié
           <button class="restore" data-unedit="${i}" title="Revenir au contenu généré automatiquement">↺</button></span>` : ""}
       <button class="move" data-dup="${i}" title="Dupliquer l'onglet">⧉</button>
-      <button class="eye" data-eye="${i}" title="Afficher / masquer">${t.visible?"👁":"🚫"}</button>
+      <button class="eye" data-eye="${i}" title="Afficher / masquer" aria-label="Afficher ou masquer l'onglet">${t.visible?"◉":"◎"}</button>
       <button class="xbtn" data-del="${i}" title="${t.kind==="builtin"?"Masquer l'onglet":"Supprimer l'onglet"}">✕</button>
     </div>
     <div class="pagesbox" data-pages="${i}">
       ${pages.map((p,j)=>`
         <div class="pagerow">
           <div class="top">
-            <span>📄 ${j+1}${p.img ? " 🖼" : ""}</span>
+            <span>${j+1}${p.img ? " · image" : ""}</span>
             <input type="text" data-ptitle="${i}:${j}" value="${esc(p.title||"")}" placeholder="Titre de la page">
             <button class="move" data-pup="${i}:${j}" title="Monter">▲</button>
             <button class="move" data-pdown="${i}:${j}" title="Descendre">▼</button>
@@ -2804,7 +2807,7 @@ function renderTabs(){
           <textarea data-pbody="${i}:${j}" placeholder="Texte de la page (une ligne = un paragraphe)&#10;Les sauts de ligne sont conservés.">${esc(p.body||"")}</textarea>
         </div>`).join("")}
       <div class="tabsub" style="padding-left:0">
-        <button data-addpage="${i}">＋ Ajouter une page dans cet onglet</button>
+        <button data-addpage="${i}">+ Ajouter une page dans cet onglet</button>
         <span class="hint">Chaque page devient une page imprimée à part (saut de page A4).</span>
       </div>
     </div>`;
@@ -3103,7 +3106,7 @@ initA11y();
 
 <!-- dépôt de fichier : tout est importé et généré automatiquement -->
 <div id="dropOverlay" hidden>
-  <div class="dropcard">📄 Dépose ton fichier ici
+  <div class="dropcard">Dépose ton fichier ici
     <small>Excel / CSV / PDF — import + génération automatiques</small>
   </div>
 </div>
