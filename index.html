@@ -878,6 +878,7 @@ async function extractPdf(file){
       pdfAutoImport();                     // société / MF / colonnes détectés + import + génération
     } else {
       status("PDF déjà importé (" + state.records.length + " lignes) — vignettes des pages prêtes.", "ok");
+      regenerate();                      // on rafraîchit quand même l'aperçu
     }
     if (!state.records.length) regenerate();
     save();
@@ -1977,6 +1978,27 @@ ${panels}
     a.addEventListener("click", function(e){ e.preventDefault(); show(a.getAttribute("data-goto")); });
   });
   if (tabs[0]) show(tabs[0].dataset.tab);
+
+  /* --- dépôt de fichier sur l'aperçu : on le renvoie à l'application parente
+         (sans ça, lâcher un PDF/Excel sur l'aperçu ne fait absolument rien) --- */
+  function hasFiles(e){
+    var dt = e.dataTransfer;
+    if (!dt || !dt.types) return false;
+    try{ return Array.prototype.indexOf.call(dt.types, "Files") >= 0; }catch(err){ return false; }
+  }
+  function relay(type, e, cancel){
+    if (!hasFiles(e)) return;
+    if (cancel) e.preventDefault();
+    try{
+      if (parent && parent !== window && parent.document){
+        parent.document.dispatchEvent(new DragEvent(type, {bubbles:true, cancelable:true, dataTransfer:e.dataTransfer}));
+      }
+    }catch(err){ /* navigateur sans DragEvent constructible : on ignore */ }
+  }
+  window.addEventListener("dragenter", function(e){ relay("dragenter", e, true); });
+  window.addEventListener("dragover",  function(e){ relay("dragover", e, true); });
+  window.addEventListener("dragleave", function(e){ relay("dragleave", e, false); });
+  window.addEventListener("drop",      function(e){ relay("drop", e, true); });
 })();
 <\/script>
 </body>
