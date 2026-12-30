@@ -12,7 +12,7 @@ fichier **Excel (`.xlsx`, `.xls`), CSV (`.csv`) ou PDF (`.pdf`)** d'états finan
 ### Import
 | Source | Mécanisme |
 |---|---|
-| **Excel / CSV** | [SheetJS](https://sheetjs.com/) (CDN) — détection automatique des feuilles et des colonnes **Compte / Libellé / N / N-1**, mapping manuel si besoin, exclusion des lignes de sous-totaux |
+| **Excel / CSV** | [SheetJS](https://sheetjs.com/) (CDN) — **100 % automatique** : feuille, ligne d'en-tête et colonnes **Compte / Libellé / N / N-1** détectés seuls, lignes construites à l'import, millésimes (2026 / 2025) repris pour les libellés de période. Mapping manuel possible dans **⚙️ Réglages avancés** (replié), exclusion des lignes de sous-totaux |
 | **PDF** | [pdf.js](https://mozilla.github.io/pdf.js/) (CDN) — extraction du texte **avec les positions des cellules** (colonnes repérées par coordonnée X, fiable même quand un montant contient la référence de note : `13 (26 960,872)`), détection automatique des **métadonnées** (société, matricule fiscal, adresse, date de clôture, devise, millésimes N / N-1) et **import en un clic** ⚡ |
 
 ### Import PDF en un clic ⚡
@@ -75,8 +75,12 @@ Le repli manuel reste disponible : affectation ligne par ligne, ajout rapide, sa
 
 1. Ouvrir `index.html` dans Chrome / Edge / Firefox.
 2. 📂 **Importer Excel / CSV** ou 📄 **Importer PDF** (ou 🧪 **Exemple** pour un jeu de données équilibré).
-3. PDF : cliquer **⚡ Import automatique** — société, matricule fiscal, période et colonnes sont détectés,
-   puis les comptes (ou les rubriques d'état) sont importés. Excel/CSV : vérifier le mapping → **Construire les données**.
+3. **Rien d'autre à faire pour Excel/CSV** : les colonnes et les lignes sont construites automatiquement
+   (badge vert « N ligne(s) » + détail de la détection). Un réglage manuel reste possible dans
+   **⚙️ Réglages avancés** (feuille, ligne d'en-tête, colonnes) si la détection se trompe.
+   PDF : cliquer **⚡ Import automatique** — société, matricule fiscal, période et colonnes sont détectés,
+   puis les comptes (ou les rubriques d'état) sont importés ; les **vignettes des pages** permettent de
+   recopier n'importe quelle page du PDF dans un onglet.
 4. Vérifier l'équilibre, les rubriques / sous-titres, les onglets et les métadonnées.
 5. **Copier Raw** ou **Télécharger `.html`** → le fichier exporté est un site autonome.
 6. **Imprimer / PDF** pour une sortie A4.

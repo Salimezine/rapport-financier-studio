@@ -193,43 +193,48 @@
     <aside class="sidebar">
 
       <details open>
-        <summary>1. Import &amp; feuilles</summary>
+        <summary>1. Import des données</summary>
         <div class="body">
           <div class="row">
             <label>Fichier</label>
             <div class="field" id="fileName" style="color:var(--muted)">Aucun fichier importé</div>
           </div>
           <div class="row">
-            <label>Feuille</label>
-            <select class="field" id="sheetSel"></select>
+            <span class="badge neutral" id="impStat">en attente</span>
+            <button class="btn sm primary" id="btnBuild" style="flex:1">🧱 Construire les données</button>
           </div>
-          <div class="row">
-            <label>Ligne en-tête</label>
-            <select class="field" id="headerRowSel"></select>
-          </div>
-          <div class="row">
-            <button class="btn sm" id="btnAuto">🔎 Détection automatique</button>
-            <button class="btn sm primary" id="btnBuild">🧱 Construire les données</button>
-          </div>
-          <div class="hint">Détection : <b>Compte</b>, <b>Libellé</b>, <b>N</b>, <b>N-1</b>. Corrigez le mapping ci-dessous si nécessaire, puis « Construire les données ».</div>
+          <div class="hint" id="impHint">Importez un Excel/CSV : les colonnes (<b>Compte</b>, <b>Libellé</b>, <b>N</b>, <b>N-1</b>) sont détectées <b>tout seul</b> et les lignes sont construites automatiquement.</div>
+
+          <details id="advImport">
+            <summary>⚙️ Réglages avancés : feuille, en-tête, colonnes</summary>
+            <div class="body" style="padding-top:8px">
+              <div class="row">
+                <label>Feuille</label>
+                <select class="field" id="sheetSel"></select>
+              </div>
+              <div class="row">
+                <label>Ligne en-tête</label>
+                <select class="field" id="headerRowSel"></select>
+              </div>
+              <div class="row">
+                <button class="btn sm" id="btnAuto">🔎 Détection automatique</button>
+                <span class="hint" style="margin:0">réanalyse le fichier</span>
+              </div>
+              <div class="hint">Mapping des colonnes :</div>
+              <div class="row"><label>Compte</label><select class="field" id="mapCompte"></select></div>
+              <div class="row"><label>Libellé</label><select class="field" id="mapLibelle"></select></div>
+              <div class="grid2">
+                <div class="row"><label>N</label><select class="field" id="mapN"></select></div>
+                <div class="row"><label>N-1</label><select class="field" id="mapN1"></select></div>
+              </div>
+              <div class="hint">Période affichée : <b id="periodEcho">N</b> / <b id="prevEcho">N-1</b> (modifiable dans « Métadonnées »).</div>
+            </div>
+          </details>
         </div>
       </details>
 
       <details open>
-        <summary>2. Mapping des colonnes</summary>
-        <div class="body">
-          <div class="row"><label>Compte</label><select class="field" id="mapCompte"></select></div>
-          <div class="row"><label>Libellé</label><select class="field" id="mapLibelle"></select></div>
-          <div class="grid2">
-            <div class="row"><label>N</label><select class="field" id="mapN"></select></div>
-            <div class="row"><label>N-1</label><select class="field" id="mapN1"></select></div>
-          </div>
-          <div class="hint">Période affichée : <b id="periodEcho">N</b> / <b id="prevEcho">N-1</b> (modifiable dans « Métadonnées »).</div>
-        </div>
-      </details>
-
-      <details open>
-        <summary>3. Données &amp; édition</summary>
+        <summary>2. Données &amp; édition</summary>
         <div class="body">
           <div class="row">
             <span class="badge neutral" id="recCount">0 ligne</span>
@@ -250,7 +255,7 @@
       </details>
 
       <details open>
-        <summary>4. Rubriques, sous-titres &amp; agrégation</summary>
+        <summary>3. Rubriques, sous-titres &amp; agrégation</summary>
         <div class="body">
           <div class="row">
             <label>Plan</label>
@@ -273,7 +278,7 @@
       </details>
 
       <details>
-        <summary>5. Contrôle d'équilibre</summary>
+        <summary>4. Contrôle d'équilibre</summary>
         <div class="body" id="balanceBox">
           <div class="kv"><span>Total Actif (N)</span><b id="bActif">—</b></div>
           <div class="kv"><span>Total Passif (N)</span><b id="bPassif">—</b></div>
@@ -285,7 +290,7 @@
       </details>
 
       <details open>
-        <summary>6. PDF : import intelligent</summary>
+        <summary>5. PDF : import intelligent</summary>
         <div class="body">
           <div class="row">
             <button class="btn sm" id="btnPdfExtract">🔍 Extraire le texte</button>
@@ -323,7 +328,7 @@
       </details>
 
       <details open>
-        <summary>7. Métadonnées du rapport</summary>
+        <summary>6. Métadonnées du rapport</summary>
         <div class="body">
           <div class="row"><label>Société</label><input class="field" id="mSociete" placeholder="Raison sociale"></div>
           <div class="grid2">
@@ -347,7 +352,7 @@
       </details>
 
       <details open>
-        <summary>8. Onglets du rapport</summary>
+        <summary>7. Onglets du rapport</summary>
         <div class="body">
           <div class="tablist" id="tabList"></div>
           <div class="row">
@@ -368,7 +373,7 @@
       </details>
 
       <details>
-        <summary>9. Images &amp; pièces jointes</summary>
+        <summary>8. Images &amp; pièces jointes</summary>
         <div class="body">
           <label class="btn sm filelabel" style="width:100%;justify-content:center">🖼 Ajouter une image (logo, signature, scan…)
             <input type="file" id="fileImage" accept="image/*" multiple>
@@ -577,6 +582,7 @@ async function importExcel(file){
       wb = XLSX.read(buf, {type:"array", cellDates:true});
     }
     state.fileName = file.name;
+    $("fileName").textContent = file.name;
     state.sheets = wb.SheetNames.map(n => ({
       name:n,
       rows: XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, raw:true, defval:""})
@@ -584,10 +590,9 @@ async function importExcel(file){
     state.sheet = 0;
     state.records = [];
     renderSheetOptions();
-    autoDetect();
     status("Fichier importé : " + file.name, "ok");
-    toast("Fichier importé : " + state.sheets.length + " feuille(s). Cliquez sur « Construire les données ».", "ok");
     save();
+    autoBuild();                 // détection + construction automatiques : rien à cliquer
   }catch(e){
     console.error(e);
     status("Échec de lecture du fichier.", "err");
@@ -703,7 +708,7 @@ function renderMappingOptions(){
 }
 
 /* --- construction des enregistrements --- */
-function buildRecords(){
+function buildRecords(closeAdv){
   const rows = curSheet().rows;
   if (!rows.length){ toast("Aucune feuille à analyser.","err"); return; }
   const m = state.mapping;
@@ -723,13 +728,66 @@ function buildRecords(){
     if (!cStr && lStr && Math.abs(n)<1e-9 && Math.abs(n1)<1e-9) continue;
     out.push({compte:cStr || "—", libelle:lStr || "(sans libellé)", n, n1});
   }
-  if (!out.length){ toast("Aucune ligne exploitable détectée. Vérifiez le mapping.","err"); return; }
+  if (!out.length){
+    setImpStat("aucune ligne", "ko");
+    toast("Aucune ligne exploitable détectée. Vérifiez le mapping.","err");
+    return;
+  }
   state.records = out;
+  if (closeAdv){ const d = $("advImport"); if (d) d.open = false; }
+  setImpStat(out.length + " ligne(s)", out.length ? "ok" : "neutral");
   renderRecords();
   regenerate();
   toast(out.length + " ligne(s) chargée(s).", "ok");
   status(out.length + " enregistrements construits.", "ok");
   save();
+}
+
+/* --- import simple : détection puis construction automatiques --- */
+function setImpStat(txt, kind){
+  const el = $("impStat");
+  if (!el) return;
+  el.className = "badge " + (kind || "neutral");
+  el.textContent = txt;
+}
+
+function openAdvancedImport(){
+  const d = $("advImport");
+  if (d) d.open = true;
+}
+
+function autoBuild(){
+  autoDetect();
+  renderHeaderRowOptions();
+  renderMappingOptions();
+  const m = state.mapping;
+  const head = curSheet().rows[state.headerRow] || [];
+  const nm = i => i >= 0 ? (String(head[i] == null ? "" : head[i]).trim() || "colonne " + (i+1)) : "—";
+  const hint = $("impHint");
+  if (hint) hint.innerHTML = "Détection : <b>Compte</b> = " + esc(nm(m.compte)) +
+    " · <b>Libellé</b> = " + esc(nm(m.libelle)) +
+    " · <b>N</b> = " + esc(nm(m.n)) +
+    " · <b>N-1</b> = " + esc(nm(m.n1)) +
+    ". À corriger dans « ⚙️ Réglages avancés » si besoin.";
+  /* si les colonnes sont des millésimes (2026 / 2025) et que les libellés sont
+     encore les valeurs par défaut, on les prend automatiquement */
+  const labN = nm(m.n), labN1 = nm(m.n1);
+  let metaChanged = false;
+  if (state.meta.labN === "N" && /^\d{4}$/.test(labN)){ state.meta.labN = labN; metaChanged = true; }
+  if (state.meta.labN1 === "N-1" && /^\d{4}$/.test(labN1)){ state.meta.labN1 = labN1; metaChanged = true; }
+  if (metaChanged && state.meta.periode === "Exercice" && /^\d{4}$/.test(state.meta.labN)){
+    state.meta.periode = "Exercice " + state.meta.labN;
+  }
+  if (metaChanged && typeof renderMeta === "function") renderMeta();
+  if (m.compte < 0 && m.libelle < 0){
+    openAdvancedImport();
+    setImpStat("colonnes à choisir", "ko");
+    toast("Colonnes non détectées : choisissez-les dans « ⚙️ Réglages avancés ».", "err");
+    status("Mapping automatique impossible — sélection manuelle requise.", "warn");
+    return false;
+  }
+  buildRecords(true);
+  return true;
 }
 
 /* ============================================================
@@ -1309,6 +1367,7 @@ function renderRecords(){
   const sN = state.records.reduce((a,r)=>a+r.n,0);
   const sN1 = state.records.reduce((a,r)=>a+r.n1,0);
   $("recCount").textContent = state.records.length + " ligne(s)";
+  setImpStat(state.records.length + " ligne(s)", state.records.length ? "ok" : "neutral");
   $("sumN").textContent = "Σ N = " + fmt(sN);
   $("sumN1").textContent = "Σ N-1 = " + fmt(sN1);
 }
@@ -2247,15 +2306,21 @@ $("filePdf").addEventListener("change", e=>{ if (e.target.files[0]) extractPdf(e
 
 $("sheetSel").addEventListener("change", e=>{
   state.sheet = +e.target.value;
-  renderHeaderRowOptions(); autoDetect();
+  renderHeaderRowOptions(); autoDetect(); buildRecords(false);
 });
-$("headerRowSel").addEventListener("change", e=>{ state.headerRow = +e.target.value; renderMappingOptions(); });
-$("btnAuto").addEventListener("click", ()=>{ autoDetect(); renderHeaderRowOptions(); });
-$("btnBuild").addEventListener("click", buildRecords);
+$("headerRowSel").addEventListener("change", e=>{ state.headerRow = +e.target.value; renderMappingOptions(); buildRecords(false); });
+$("btnAuto").addEventListener("click", ()=>{
+  autoDetect(); renderHeaderRowOptions(); renderMappingOptions();
+  toast("Détection relancée : " + (state.mapping.compte>=0||state.mapping.libelle>=0 ? "colonnes trouvées." : "colonnes à choisir."), "ok");
+});
+$("btnBuild").addEventListener("click", ()=>buildRecords(false));
 
 ["mapCompte|compte","mapLibelle|libelle","mapN|n","mapN1|n1"].forEach(p=>{
   const [id,key] = p.split("|");
-  $(id).addEventListener("change", e=>{ state.mapping[key] = +e.target.value; });
+  $(id).addEventListener("change", e=>{
+    state.mapping[key] = +e.target.value;
+    if (state.mapping.compte >= 0 || state.mapping.libelle >= 0) buildRecords(false);
+  });
 });
 
 $("btnAddRule").addEventListener("click", ()=>{
