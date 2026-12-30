@@ -109,7 +109,7 @@
   .pdline input[type=text]{flex:1;min-width:0;background:transparent;border:1px solid transparent;border-radius:5px;padding:3px 5px;font-size:12px;outline:none}
   .pdline input[type=text]:focus{background:#0f1625;border-color:var(--accent)}
   .pdline select{background:#0f1625;border:1px solid var(--line);border-radius:5px;font-size:11px;padding:2px 3px;max-width:118px}
-  .pdline .idx{color:var(--muted);font-size:10.5px;width:26px;text-align:right;flex:none}
+  .pdline .idx{color:var(--muted);font-size:11.5px;width:26px;text-align:right;flex:none}
 
   /* vignettes des pages PDF à insérer */
   .pdfpages{margin-top:10px;border-top:1px dashed var(--line);padding-top:4px}
@@ -117,7 +117,7 @@
   .pthumbs .hint{padding:6px 0}
   .pthumb{position:relative;background:#0f1625;border:2px solid var(--line);border-radius:7px;padding:0;cursor:pointer;overflow:hidden;line-height:0;transition:.15s}
   .pthumb img{width:78px;height:auto;display:block;opacity:.9}
-  .pthumb span{position:absolute;left:0;bottom:0;background:rgba(6,10,18,.82);color:#d7e3f7;font-size:10px;padding:1px 5px;border-top-right-radius:5px;line-height:1.5}
+  .pthumb span{position:absolute;left:0;bottom:0;background:rgba(6,10,18,.82);color:#d7e3f7;font-size:11.5px;padding:1px 5px;border-top-right-radius:5px;line-height:1.5}
   .pthumb:hover{border-color:var(--accent)}
   .pthumb.sel{border-color:var(--accent2);box-shadow:0 0 0 2px rgba(46,204,143,.35)}
   .pthumb.sel span{background:var(--accent2);color:#04160f;font-weight:700}
@@ -173,6 +173,20 @@
   .toast.ok{border-color:var(--accent2)}
 
   @media (max-width:1050px){.workspace{grid-template-columns:1fr}.sidebar{max-height:44vh;border-right:0;border-bottom:1px solid var(--line)}}
+
+  /* ---------- UI/UX Pro Max : accessibilité & interaction (règles §1–§2) ---------- */
+  /* anneau de focus visible sur tous les contrôles (WCAG 2.4.7) */
+  :where(a,button,summary,input,select,textarea,[tabindex]):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  /* cibles pointables : pas de délai de 300 ms sur tactile */
+  button,summary,label.btn,.pthumb{touch-action:manipulation}
+  /* boutons icône seuls : zone de clic jamais sous 24×24 px (WCAG 2.2 AA) */
+  .xbtn,.move{min-width:26px;min-height:26px;display:inline-flex;align-items:center;justify-content:center}
+  /* texte : minimum 12 px (les valeurs 11,5 px passent à 12) */
+  .hint,.badge,.brand small{font-size:12px}
+  /* mouvement réduit : les transitions deviennent instantanées */
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}
+  }
 </style>
 </head>
 <body>
@@ -292,8 +306,9 @@
           <div class="kv"><span>Total Actif (N)</span><b id="bActif">—</b></div>
           <div class="kv"><span>Total Passif (N)</span><b id="bPassif">—</b></div>
           <div class="kv"><span>Résultat de l'exercice (N)</span><b id="bResultat">—</b></div>
-          <div class="kv"><span>Écart Actif − Passif</span><b id="bEcart">—</b></div>
-          <div class="kv"><span>Écart Actif − (Passif + Résultat)</span><b id="bEcart2">—</b></div>
+          <div class="kv"><span>Écart constaté <small>(saisi par vous)</small></span>
+            <input id="bEcartM" inputmode="decimal" placeholder="—" title="Aucun calcul automatique : saisissez l'écart constaté vous-même (0 si équilibré)"></div>
+          <p class="muted" style="margin:6px 0 0;font-size:11.5px">Les montants ci-dessus sont affichés <b>tels quels</b>, sans calcul ni correction automatique.</p>
           <div class="row" style="margin-bottom:0"><span class="badge neutral" id="bBadge">En attente de données</span></div>
         </div>
       </details>
@@ -427,14 +442,14 @@
   </div>
 
   <footer class="statusbar">
-    <span><span class="dot" id="stDot"></span><span id="stMsg">Prêt.</span></span>
+    <span aria-live="polite"><span class="dot" id="stDot"></span><span id="stMsg">Prêt.</span></span>
     <span id="stRaw"></span>
     <div class="spacer"></div>
     <span id="stStats"></span>
   </footer>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 /* ============================================================
@@ -507,6 +522,7 @@ const state = {
   pdfDoc:null,                                 // document pdf.js en mémoire (non persisté) — pour recopier des pages
   pdfName:"",                                   // nom du dernier PDF chargé
   pdfDataFor:"",                                // nom du PDF dont les données ont déjà été importées (évite le double import)
+  ecartManuel:"",                               // écart d'équilibre SAISI PAR L'UTILISATEUR — jamais calculé par l'app
   meta:{
     societe:"", mf:"", adresse:"", cloture:"",
     periode:"Exercice", devise:"",
@@ -926,14 +942,20 @@ async function renderPdfThumbs(){
     b.className = "pthumb";
     b.dataset.p = i;
     b.title = "Page " + i + " — clique pour la cocher / décocher";
+    b.setAttribute("aria-label", b.title);
+    b.setAttribute("aria-pressed", "false");
     const sp = document.createElement("span");
     sp.textContent = i;
     b.appendChild(sp);
-    b.addEventListener("click", ()=>b.classList.toggle("sel"));
+    b.addEventListener("click", ()=>{
+      b.classList.toggle("sel");
+      b.setAttribute("aria-pressed", b.classList.contains("sel") ? "true" : "false");
+    });
     box.appendChild(b);
     try{
       const img = document.createElement("img");
-      img.alt = "page " + i;
+      img.alt = "Aperçu de la page " + i;
+      img.loading = "lazy";
       img.src = await pdfPageImage(i, 170, 0.6);
       b.insertBefore(img, sp);
     }catch(e){ /* vignette indisponible : le numéro suffit */ }
@@ -1597,7 +1619,7 @@ function builtinPanel(id, c){
         <div><span>Devise</span><b>${esc(m.devise || "—")}</b></div>
         <div><span>Lignes de données</span><b>${state.records.length}</b></div>
         <div><span>Rubriques</span><b>${state.rules.length}</b></div>
-        <div><span>Équilibre</span><b>${agg.ok ? "OK" : "À vérifier"}</b></div>
+        <div><span>Équilibre</span><b>${state.ecartManuel===""||state.ecartManuel==null ? "à vérifier (manuel)" : (Math.abs(parseNum(state.ecartManuel))<0.01 ? "OK (écart saisi = 0)" : "écart saisi : " + fmt(parseNum(state.ecartManuel)))}</b></div>
       </div>
       <button class="printbtn" onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button>
     </div>
@@ -1702,9 +1724,9 @@ function builtinPanel(id, c){
     <table>
       <tbody>
         <tr><th scope="row">Total Actif (${esc(labN)})</th><td class="num">${fmt(agg.perSection.ACTIF.n)}</td></tr>
-        <tr><th scope="row">Total Passif hors résultat (${esc(labN)})</th><td class="num">${fmt(agg.perSection.PASSIF.n)}</td></tr>
+        <tr><th scope="row">Total Passif (${esc(labN)})</th><td class="num">${fmt(agg.perSection.PASSIF.n)}</td></tr>
         <tr><th scope="row">Résultat de l'exercice</th><td class="num">${fmt(agg.resultat.n)}</td></tr>
-        <tr class="total"><th scope="row">Écart Actif − (Passif + Résultat)</th><td class="num">${fmt(agg.ecart2)}</td></tr>
+        <tr class="total"><th scope="row">Écart constaté (saisi manuellement)</th><td class="num">${state.ecartManuel===""||state.ecartManuel==null ? "—" : fmt(parseNum(state.ecartManuel))}</td></tr>
         ${agg.unclassified.count ? `<tr><th scope="row">Comptes non classés</th><td class="num">${agg.unclassified.count} ligne(s)</td></tr>` : ""}
       </tbody>
     </table>
@@ -1765,9 +1787,14 @@ function buildReport(){
     </table>
     <p class="warn">Ces comptes ne correspondent à aucun préfixe de rubrique : ajoutez une rubrique (ou un sous-titre) dans le panneau latéral pour les intégrer aux totaux.</p>` : "";
 
-  const balanceLine = agg.ok
-    ? `<p class="ok">✔ Équilibre vérifié : Actif = Passif${agg.ok1?"":" (après intégration du résultat de l'exercice)"}.</p>`
-    : `<p class="ko">✘ Déséquilibre : écart de ${fmt(Math.abs(agg.ecart2))} entre l'Actif et le Passif augmenté du résultat.</p>`;
+  /* équilibre : aucun calcul automatique — on affiche l'écart saisi par l'utilisateur */
+  const em = state.ecartManuel;
+  const emNum = (em === "" || em == null) ? null : parseNum(em);
+  const balanceLine = emNum === null
+    ? `<p class="muted">Équilibre à vérifier par vos soins : les montants sont affichés tels quels, sans calcul automatique (Actif = Passif + Résultat).</p>`
+    : (Math.abs(emNum) < 0.01
+        ? `<p class="ok">✔ Écart constaté = 0 : équilibré (vérification faite par vos soins).</p>`
+        : `<p class="ko">✘ Écart constaté : ${fmt(emNum)} (saisi manuellement).</p>`);
 
   const notesText = m.notes
     ? `<div class="notes">${esc(m.notes).replace(/\n/g,"<br>")}</div>`
@@ -1978,16 +2005,19 @@ function regenerate(){
 
 function updateBalancePanel(){
   const agg = buildAggregates();
+  /* montants bruts uniquement — pas de calcul d'écart automatique */
   $("bActif").textContent = fmt(agg.perSection.ACTIF.n);
   $("bPassif").textContent = fmt(agg.perSection.PASSIF.n);
   $("bResultat").textContent = fmt(agg.resultat.n);
-  $("bEcart").textContent = fmt(agg.ecart1);
-  $("bEcart2").textContent = fmt(agg.ecart2);
+  const inp = $("bEcartM");
+  if (inp && document.activeElement !== inp) inp.value = state.ecartManuel || "";
   const badge = $("bBadge");
+  const em = state.ecartManuel;
+  const emNum = (em === "" || em == null) ? null : parseNum(em);
   if (!state.records.length){ badge.className = "badge neutral"; badge.textContent = "En attente de données"; }
-  else if (agg.ok1){ badge.className = "badge ok"; badge.textContent = "✔ Actif = Passif"; }
-  else if (agg.ok2){ badge.className = "badge ok"; badge.textContent = "✔ Équilibré avec le résultat"; }
-  else { badge.className = "badge ko"; badge.textContent = "✘ Écart de " + fmt(Math.abs(agg.ecart2)); }
+  else if (emNum === null){ badge.className = "badge neutral"; badge.textContent = "— écart à saisir vous-même"; }
+  else if (Math.abs(emNum) < 0.01){ badge.className = "badge ok"; badge.textContent = "✔ Écart saisi = 0"; }
+  else { badge.className = "badge ko"; badge.textContent = "✘ Écart saisi : " + fmt(emNum); }
 }
 
 function updateStatus(){
@@ -1996,7 +2026,8 @@ function updateStatus(){
     (bytes/1024).toFixed(1) + " Ko · " + state.reportHtml.split("\n").length + " lignes";
   const agg = buildAggregates();
   $("stStats").textContent = state.records.length + " lignes · " + state.rules.length + " rubriques · " +
-    (agg.ok ? "équilibre OK" : "équilibre à corriger");
+    (state.ecartManuel===""||state.ecartManuel==null ? "écart à saisir" :
+      (Math.abs(parseNum(state.ecartManuel))<0.01 ? "écart saisi = 0" : "écart saisi : " + fmt(parseNum(state.ecartManuel))));
   $("periodEcho").textContent = state.meta.labN;
   $("prevEcho").textContent = state.meta.labN1;
 }
@@ -2229,7 +2260,8 @@ function writeSave(){
     meta:state.meta, rules:state.rules, rulePreset:state.rulePreset, records:state.records,
     mapping:state.mapping, headerRow:state.headerRow, sheet:state.sheet,
     sheets:state.sheets, fileName:state.fileName, pdfLines:state.pdf.lines,
-    tabs:state.tabs, images:state.images, edits:state.edits, pdfDataFor:state.pdfDataFor
+    tabs:state.tabs, images:state.images, edits:state.edits, pdfDataFor:state.pdfDataFor,
+    ecartManuel:state.ecartManuel
   };
   try{
     localStorage.setItem(LS_KEY, JSON.stringify(payload));
@@ -2272,6 +2304,7 @@ function load(){
     if (Array.isArray(d.images)) state.images = d.images;
     if (d.edits && typeof d.edits === "object") state.edits = d.edits;
     if (typeof d.pdfDataFor === "string") state.pdfDataFor = d.pdfDataFor;
+    if (typeof d.ecartManuel === "string") state.ecartManuel = d.ecartManuel;
     return true;
   }catch(e){ return false; }
 }
@@ -2333,6 +2366,17 @@ function bindMeta(id, key){
 
 $("fileExcel").addEventListener("change", e=>{ if (e.target.files[0]) importExcel(e.target.files[0]); e.target.value=""; });
 $("filePdf").addEventListener("change", e=>{ if (e.target.files[0]) extractPdf(e.target.files[0]); e.target.value=""; });
+
+/* écart d'équilibre : saisi à la main, jamais calculé par l'application */
+$("bEcartM").addEventListener("input", e=>{
+  state.ecartManuel = e.target.value.trim();
+  const badge = $("bBadge");
+  const v = state.ecartManuel === "" ? null : parseNum(state.ecartManuel);
+  if (v === null || isNaN(v)){ badge.className = "badge neutral"; badge.textContent = "— écart à saisir vous-même"; }
+  else if (Math.abs(v) < 0.01){ badge.className = "badge ok"; badge.textContent = "✔ Écart saisi = 0"; }
+  else { badge.className = "badge ko"; badge.textContent = "✘ Écart saisi : " + fmt(v); }
+  regenerate();
+});
 
 $("sheetSel").addEventListener("change", e=>{
   state.sheet = +e.target.value;
@@ -2685,6 +2729,41 @@ function hasFiles(e){
     if (f){ status("Dépôt de " + f.name + "…"); importDropped(f); }
   });
 })();
+
+/* ---------- accessibilité (skill ui-ux-pro-max) ----------
+   1. les <label> du panneau latéral pointent vers leur champ (label[for])
+   2. tout bouton icône seule reçoit un aria-label pris sur son title
+   3. un observateur rejoue ces deux points après chaque rendu dynamique   */
+function bindLabels(root){
+  const scope = root || document;
+  if (!scope || !scope.querySelectorAll) return;
+  scope.querySelectorAll(".row label, .grid2 label").forEach(l=>{
+    if (l.htmlFor || l.querySelector("input,select,textarea")) return;
+    const ctl = l.parentElement && l.parentElement.querySelector("input,select,textarea");
+    if (ctl && ctl.id) l.htmlFor = ctl.id;
+  });
+}
+function syncIconLabels(root){
+  const scope = root || document;
+  if (!scope || !scope.querySelectorAll) return;
+  scope.querySelectorAll("button[title]:not([aria-label])").forEach(b=>{
+    b.setAttribute("aria-label", b.title);
+  });
+}
+function initA11y(){
+  try{
+    if (typeof document === "undefined" || !document.querySelectorAll) return;
+    bindLabels(document);
+    syncIconLabels(document);
+    if (typeof MutationObserver !== "undefined" && document.body){
+      const obs = new MutationObserver(()=>{
+        try{ bindLabels(document); syncIconLabels(document); }catch(e){ /* rendu en cours */ }
+      });
+      obs.observe(document.body, {childList:true, subtree:true});
+    }
+  }catch(e){ /* environnement de test sans DOM complet */ }
+}
+initA11y();
 
 /* ---------- amorçage ---------- */
 (function init(){

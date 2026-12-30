@@ -39,9 +39,14 @@ Le repli manuel reste disponible : affectation ligne par ligne, ajout rapide, sa
   qui devient un **en-tête de groupe avec sous-total automatique** dans le rapport.
 - **Agrégation par préfixes de comptes** la plus longue possible, éditables (ajout / suppression / drapeau « trésorerie »).
 - **Édition avant export** : table de données éditable ligne à ligne, ajout rapide multi-lignes.
-- **Contrôle d'équilibre automatique** : `Actif = Passif`, puis `Actif = Passif + Résultat` — badge ✔/✘ en direct.
+- **Contrôle d'équilibre manuel** : les totaux (Actif, Passif, Résultat) sont affichés **tels quels,
+  sans aucun calcul automatique** — vous saisissez vous-même l'*Écart constaté* (0 si équilibré) et le
+  badge ✔/✘ ainsi que le rapport suivent votre saisie.
 - **Décimales adaptatives** : l'affichage suit la précision des données (2 pour l'EUR, 3 pour les millimes…)
   pour que le total affiché soit toujours égal à la somme des lignes.
+- **Accessibilité & confort (UI/UX)** : anneau de focus visible, `aria-label` sur tous les boutons
+  icône, `label[for]` sur les champs, zones de clic ≥ 24 px, régions `aria-live` pour le statut et les
+  notifications, texte ≥ 12 px, `prefers-reduced-motion` respecté.
 
 ### Rapport généré
 - **Onglets gérables** : renommer, réordonner (↑ ↓), masquer (œil), supprimer, et **ajouter des onglets
@@ -87,7 +92,8 @@ Le repli manuel reste disponible : affectation ligne par ligne, ajout rapide, sa
    PDF : cliquer **⚡ Import automatique** — société, matricule fiscal, période et colonnes sont détectés,
    puis les comptes (ou les rubriques d'état) sont importés ; les **vignettes des pages** permettent de
    recopier n'importe quelle page du PDF dans un onglet.
-4. Vérifier l'équilibre, les rubriques / sous-titres, les onglets et les métadonnées.
+4. Saisir l'écart d'équilibre constaté (aucun calcul automatique), vérifier les rubriques / sous-titres,
+   les onglets et les métadonnées.
 5. **Copier Raw** ou **Télécharger `.html`** → le fichier exporté est un site autonome.
 6. **Imprimer / PDF** pour une sortie A4.
 
