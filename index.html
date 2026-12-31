@@ -2037,7 +2037,7 @@ ${inner}
   .cover .meta b{font-size:15px}
   .coverbal{margin-top:14px}
   .coverbal p{margin:0}
-  .coverband,.cover .meta div,.card{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .coverband,.cover .meta div,.card,thead th,tr.grp,tr.total,tr.grand{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 
   /* présentation */
   .prescard{border:1px solid var(--line);border-left:4px solid var(--brand);background:#fbfcfe;border-radius:8px;padding:14px 16px;margin:10px 0;line-height:1.6}
@@ -2055,17 +2055,26 @@ ${inner}
   ol.toc a:hover{color:var(--brand)}
   ol.toc a::after{content:" ›";color:var(--soft)}
 
-  /* tableaux */
-  table{width:100%;border-collapse:collapse;margin:8px 0 16px;font-size:13.2px}
-  thead th{background:#eef2f8;border-top:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);
-           padding:8px 10px;text-align:left;font-size:12.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--soft)}
-  tbody th{font-weight:500;text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
-  tbody td{padding:7px 10px;border-bottom:1px solid var(--line)}
-  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;font-family:Consolas,"SF Mono",Menlo,monospace}
-  tr.grp th{background:#eef3fa;font-weight:800;text-transform:uppercase;letter-spacing:.6px;font-size:12.2px;
-            color:var(--brand);border-top:1.5px solid var(--brand);border-bottom:1px solid var(--brand)}
-  tr.total th,tr.total td{font-weight:800;background:#f2f5fa;border-top:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink)}
-  tr.grand th,tr.grand td{font-weight:800;background:#e7edf7;font-size:14.5px;border-top:2px solid var(--brand);border-bottom:2px solid var(--brand)}
+  /* tableaux : style grand livre — cadre fin, chiffres alignés, totaux très lisibles */
+  table{width:100%;border-collapse:collapse;margin:10px 0 18px;font-size:13.2px;
+        border:1px solid var(--line);background:#fff}
+  thead th{background:#f4f7fb;border-top:3px solid var(--ink);border-bottom:1px solid var(--line);
+           padding:9px 12px;text-align:left;font-size:11.5px;font-weight:700;text-transform:uppercase;
+           letter-spacing:1px;color:var(--soft);white-space:nowrap}
+  thead th.num{width:132px;text-align:right;border-left:1px solid var(--line)}
+  tbody th{font-weight:400;text-align:left;padding:8px 12px;border-bottom:1px solid #eef1f6}
+  tbody td{padding:8px 12px;border-bottom:1px solid #eef1f6;border-left:1px solid #eef1f6}
+  tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
+  tbody tr:hover th,tbody tr:hover td{background:#f7fafd}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;
+        font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace;font-size:12.6px}
+  tr.grp th{background:#eef3fa;font-weight:700;text-transform:uppercase;letter-spacing:.9px;font-size:11.8px;
+        color:var(--brand);border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+        box-shadow:inset 4px 0 0 var(--brand);padding-left:14px}
+  tr.total th,tr.total td{font-weight:700;background:#f4f7fb;
+        border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+  tr.grand th,tr.grand td{font-weight:800;background:#e7edf7;font-size:14.5px;
+        border-top:2px solid var(--brand);border-bottom:2px solid var(--brand)}
   tr.resultat th,tr.resultat td{background:#eaf6f1;color:#0f5c43;font-weight:800}
 
   .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
