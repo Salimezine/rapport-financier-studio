@@ -2312,8 +2312,12 @@ ${inner}
     .rtabs,.printbtn{display:none !important}
     .rpanel{display:block !important}
     .rpanel + .rpanel{page-break-before:always}
-    table,.card,.cover,.notes,.fig{page-break-inside:avoid}
+    .card,.cover,.notes,.fig{page-break-inside:avoid}
     tr{page-break-inside:avoid}          /* pas de ligne coupée en deux sur une page */
+    /* les tableaux d'états sont plus hauts qu'une page : on LES autorise à
+       se répartir (sinon Chrome vire tout le tableau → page de titre vide) */
+    table{page-break-inside:auto}
+    table.stmt{page-break-inside:auto}
     .rpage{page-break-before:always;border-top:0;padding-top:0}
     /* 1re page originale d'une section : le saut vient déjà du panneau précédent */
     .rpageexact:first-child{page-break-before:auto}
