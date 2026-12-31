@@ -532,6 +532,7 @@ async function importExcel(file){
     }));
     state.sheet = 0;
     state.records = [];
+    state.refonte = false;          // nouvelle source : les tableaux refondus du PDF ne s'appliquent plus
     renderSheetOptions();
     status("Fichier importé : " + file.name, "ok");
     save();
@@ -1075,9 +1076,12 @@ async function ocrEmptyPages(){
   return done;
 }
 
-function clearExactPdfPages(){
+/* retire les pages exactes ; stmtOnly = refonte des états : les pages des
+   NOTES sont conservées (ce ne sont pas des états à refondre)            */
+function clearExactPdfPages(stmtOnly){
   state.tabs.forEach(t=>{
     if (!Array.isArray(t.pages)) return;
+    if (stmtOnly && t.id === "notes") return;
     t.pages = t.pages.filter(p=>!p.pdfExact);
     if (EXACT_TABS.includes(t.id)) t.exactPdf = "";
   });
@@ -1396,7 +1400,7 @@ function pdfImportStatements(totalsOnly){
 const fmtParen = v => (Number(v) < 0 ? "(" + fmt(-v) + ")" : fmt(v));
 
 function parsePdfStatements(){
-  const res = {ACTIF:{rows:[]}, PASSIF:{rows:[]}, ER:{rows:[]}, FLUX:{rows:[]}, meta:{sub:"",unit:""}};
+  const res = {ACTIF:{rows:[]}, PASSIF:{rows:[]}, ER:{rows:[]}, FLUX:{rows:[]}, meta:{sub:"",unit:"",modele:""}};
   if (!state.pdf.lines.length) return null;
   computePdfStructure();
   const st = state.pdf.structure || {};
@@ -1443,6 +1447,7 @@ function parsePdfStatements(){
 
     /* en-têtes du modèle : repris tels quels dans le tableau */
     if (/^exercice (non )?cl[ôo]tur[ée]$/i.test(t)){ res.meta.sub = t; return; }
+    if (/^\(mod[èe]le autoris[ée]\)$/i.test(t)){ res.meta.modele = t.replace(/^\(|\)$/g,""); return; }
     if (/^\(exprim[ée] en .*\)$/i.test(t)){ res.meta.unit = t.replace(/^\(|\)$/g,""); return; }
     if (/^notes aux/i.test(t)){ flush(); stmt=""; section=""; part=""; last=null; return; }
 
@@ -1502,7 +1507,7 @@ function stmtHtml(tabId, c){
   [S.ACTIF, S.PASSIF, S.ER, S.FLUX].forEach(b=>
     b.rows.forEach(r=>{ scanDec(r.n); scanDec(r.n1); }));
 
-  const meta = [S.meta.sub, S.meta.unit].filter(Boolean).join(" · ");
+  const meta = [S.meta.modele, S.meta.unit, S.meta.sub].filter(Boolean).join(" · ");
   const metaHtml = meta ? `
     <p class="stmtmeta">${esc(meta)}</p>` : "";
 
@@ -2308,6 +2313,7 @@ ${inner}
     .rpanel{display:block !important}
     .rpanel + .rpanel{page-break-before:always}
     table,.card,.cover,.notes,.fig{page-break-inside:avoid}
+    tr{page-break-inside:avoid}          /* pas de ligne coupée en deux sur une page */
     .rpage{page-break-before:always;border-top:0;padding-top:0}
     /* 1re page originale d'une section : le saut vient déjà du panneau précédent */
     .rpageexact:first-child{page-break-before:auto}
@@ -2657,7 +2663,7 @@ function writeSave(){
       mapping:state.mapping, headerRow:state.headerRow, sheet:state.sheet,
       sheets:state.sheets, fileName:state.fileName, pdfLines:state.pdf.lines,
       tabs:state.tabs, images:state.images, edits:state.edits, pdfDataFor:state.pdfDataFor,
-      ecartManuel:state.ecartManuel,
+      ecartManuel:state.ecartManuel, refonte:!!state.refonte,
       manualRaw:!!state.manualRaw, reportHtml: state.manualRaw ? state.reportHtml : ""
     }));
     if (strip >= 1){   // quota : d'abord les images (la session de travail reste intacte)
@@ -2732,8 +2738,14 @@ function load(){
     if (d.edits && typeof d.edits === "object") state.edits = d.edits;
     if (typeof d.pdfDataFor === "string") state.pdfDataFor = d.pdfDataFor;
     if (typeof d.ecartManuel === "string") state.ecartManuel = d.ecartManuel;
+    if (typeof d.refonte === "boolean") state.refonte = d.refonte;   // refonte des états : maintenue après F5
     if (typeof d.manualRaw === "boolean") state.manualRaw = d.manualRaw;
     if (typeof d.reportHtml === "string" && d.reportHtml) state.reportHtml = d.reportHtml;
+    /* le PDF est bien chargé (lignes conservées) : la barre latérale doit le dire */
+    if (Array.isArray(d.pdfLines) && d.pdfLines.length){
+      const ps = $("pdfStat");
+      if (ps) ps.textContent = d.pdfLines.length + " lignes";
+    }
     return true;
   }catch(e){
     /* sauvegarde illisible : on en garde une copie au lieu de l'écraser
@@ -2748,6 +2760,7 @@ function load(){
    ============================================================ */
 function loadDemo(){
   state.fileName = "exemple-balance.xlsx";
+  state.refonte = false;            // jeu d'exemple : on repart des tableaux d'agrégation
   state.records = [
     {compte:"218300", libelle:"Immobilisations corporelles", n:250000, n1:240000},
     {compte:"280000", libelle:"Immobilisations financières", n:0,      n1:0},
@@ -2891,7 +2904,7 @@ $("btnPdfStmts").addEventListener("click", ()=>{
   /* les états du PDF sont repris en tableaux stylés : les pages scannées
      sont retirées de l'onglet (bouton « Refondre » équivalent) */
   const hasStmt = !!parsePdfStatements();
-  if (hasStmt){ state.refonte = true; clearExactPdfPages(); renderTabs(); }
+  if (hasStmt){ state.refonte = true; clearExactPdfPages(true); renderTabs(); }
   if (r.added){ renderRecords(); regenerate(); toast(r.added + " rubrique(s) d'état importée(s) · " + r.skipped + " ignorée(s).","ok"); }
   else if (hasStmt){ regenerate(); toast("États du PDF repris en tableaux stylés.","ok"); }
   else toast("Aucune rubrique d'état détectée dans ce PDF.","err");
@@ -2901,7 +2914,7 @@ $("btnPdfStmts").addEventListener("click", ()=>{
 $("btnPdfRestyle").addEventListener("click", ()=>{
   const hadExact = state.tabs.some(t=>hasExactPdfPages(t));
   state.refonte = true;
-  clearExactPdfPages();
+  clearExactPdfPages(true);
   if (!state.records.length && state.pdf.lines.length){
     pdfDetectMeta();
     const r = pdfImportStatements();
