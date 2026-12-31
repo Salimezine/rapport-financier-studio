@@ -232,6 +232,10 @@
             <button class="btn sm" id="btnPdfAccounts">Comptes (notes)</button>
             <button class="btn sm" id="btnPdfStmts">États (Bilan / Résultat)</button>
           </div>
+          <div class="row" style="margin-top:4px">
+            <button class="btn sm primary" id="btnPdfRestyle" style="flex:1" title="Remplacer les pages PDF originales par les tableaux générés (chiffres identiques)">Refondre ce PDF en tableau stylé</button>
+          </div>
+          <div class="hint">La <b>refonte</b> affiche les tableaux générés (design actuel) à la place des pages scannées — <b>les chiffres du fichier ne sont pas modifiés</b>.</div>
           <div class="hint"><b>Import automatique</b> : détecte la société, le matricule fiscal, la période et les colonnes (2026 / 2025), puis importe les <b>comptes détaillés des notes</b> — ou à défaut les <b>rubriques des états</b>. <b>Ces deux boutons</b> permettent de choisir la source (ne pas mélanger les deux : double comptage).</div>
 
           <div class="pdfpages">
@@ -752,6 +756,7 @@ async function extractPdf(file){
     const nouveauPdf = state.pdfName && state.pdfName !== (file.name || "");
     if (nouveauPdf){
       state.meta.societe = ""; state.meta.mf = ""; state.meta.adresse = ""; state.meta.cloture = "";
+      state.refonte = false;
       renderMeta();
     }
     state.pdfName = file.name || "";
@@ -1221,7 +1226,9 @@ function pdfValues(l, textForFallback){
 const GROUP_HEADERS = [
   "actifs non courants","actifs immobilisés","actifs immobilises","actifs courants",
   "capitaux propres","passifs","passifs non courants","passifs courants",
-  "produits d'exploitation","charges d'exploitation"
+  "produits d'exploitation","charges d'exploitation",
+  "flux de trésorerie liés à l'exploitation","flux de trésorerie liés aux activités d'investissement",
+  "flux de trésorerie liés aux activités de financement"
 ];
 const titleCase = s => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -1381,6 +1388,174 @@ function pdfImportStatements(totalsOnly){
 }
 
 /* ---------- import en un clic ---------- */
+/* ============================================================
+   REFONTE DES ÉTATS : recopie FIDÈLE des lignes du PDF
+   Chaque ligne est reprise telle quelle (libellé, note, N, N-1) ;
+   aucun calcul, aucun sous-total ajouté, aucun texte inventé.
+   ============================================================ */
+const fmtParen = v => (Number(v) < 0 ? "(" + fmt(-v) + ")" : fmt(v));
+
+function parsePdfStatements(){
+  const res = {ACTIF:{rows:[]}, PASSIF:{rows:[]}, ER:{rows:[]}, FLUX:{rows:[]}, meta:{sub:"",unit:""}};
+  if (!state.pdf.lines.length) return null;
+  computePdfStructure();
+  const st = state.pdf.structure || {};
+  const width = st.width || 595;
+  const numZone = width * 0.42;
+  const baseLimit = (st.noteRight != null) ? st.noteRight - 12 : width * 0.40;
+  const isAmt = s => CELL_NUM_RE.test(s) && s.length > 3;
+
+  /* colonne NOTES : petit chiffre isolé, à gauche des montants */
+  const noteOf = (l, amtLeft) => {
+    const lim = (amtLeft != null) ? amtLeft : baseLimit;
+    const it = (l.items||[]).find(o =>
+      typeof o[1] === "number" && (o[1] + (o[2]||0)) <= lim &&
+      /^\d{1,2}(\.\d{1,2})?$/.test(String(o[0]||"").trim()));
+    return it ? String(it[0]).trim() : "";
+  };
+  /* libellé : tout ce qui est à gauche des montants, hors note */
+  const labelOf = (l, amtLeft) => {
+    const lim = (amtLeft != null) ? amtLeft : baseLimit;
+    const keep = (l.items||[]).filter(o =>
+      typeof o[1] === "number" && String(o[0]||"").trim() &&
+      (o[1] + (o[2]||0)) <= lim &&
+      !/^\d{1,2}(\.\d{1,2})?$/.test(String(o[0]||"").trim()));
+    return keep.map(o=>o[0]).join(" ").replace(/\s+/g," ").trim();
+  };
+
+  let stmt = "", section = "", part = "", pending = null, last = null;
+  const box = () => (stmt === "BILAN") ? res[section] : res[stmt];
+  const put = row =>{ const b = box(); if (b) b.rows.push(row); };
+  const flush = ()=>{
+    if (pending){ put({label:pending, note:"", n:null, n1:null, part}); pending = null; }
+  };
+
+  state.pdf.lines.forEach(l=>{
+    const t = String(l.text||"").trim();
+    if (!t) return;
+
+    /* titres et bascules de section — AVANT la détection de bruit */
+    if (/^bilan$/i.test(t)){ flush(); stmt="BILAN"; section="ACTIF"; part=""; last=null; return; }
+    if (/^(état|etat)\s+de\s+r[ée]sultat$/i.test(t)){ flush(); stmt="ER"; part=""; last=null; return; }
+    if (/^(état|etat)\s+des?\s+flux\s+de\s+tr[ée]sorerie$/i.test(t)){ flush(); stmt="FLUX"; part=""; last=null; return; }
+    if (/^capitaux propres et passifs/i.test(t)){ flush(); stmt = stmt || "BILAN"; section="PASSIF"; part="Capitaux Propres et Passifs"; last=null; return; }
+    if (/^actifs(\s+notes)?$/i.test(t)){ if (stmt==="BILAN"){ section="ACTIF"; part="Actifs"; last=null; } return; }
+
+    /* en-têtes du modèle : repris tels quels dans le tableau */
+    if (/^exercice (non )?cl[ôo]tur[ée]$/i.test(t)){ res.meta.sub = t; return; }
+    if (/^\(exprim[ée] en .*\)$/i.test(t)){ res.meta.unit = t.replace(/^\(|\)$/g,""); return; }
+    if (/^notes aux/i.test(t)){ flush(); stmt=""; section=""; part=""; last=null; return; }
+
+    /* bruit (en-têtes, pieds…) — sauf les lignes « Total … » du fichier et la
+       mention « (en + ou en -) » : elles doivent être recopiées telles quelles */
+    if (isNoiseLine(t) && !/^(total|totaux|sous[- ]?total)/i.test(t) &&
+        !/^\(en \+ ou en -\)$/i.test(t)) return;
+    if (!stmt || !box()) return;
+
+    const cells = (l.items||[]).filter(o=> typeof o[1]==="number" &&
+      o[1] >= numZone && isAmt(String(o[0]||"").trim()));
+    const amtLeft = cells.length ? Math.min.apply(null, cells.map(o=>o[1])) : null;
+    const lab = labelOf(l, amtLeft);
+    const vals = pdfValues(l);
+
+    if (vals){
+      let label = lab;
+      if (!label && pending){ label = pending; pending = null; }
+      else if (pending){ put({label:pending, note:"", n:null, n1:null, part}); pending = null; }
+      const row = {label:label||"", note:label ? noteOf(l, amtLeft) : "",
+                   n:vals.n, n1:vals.n1, part,
+                   total:/^total\b|^totaux\b/i.test(label||"")};
+      put(row); last = row;
+      return;
+    }
+
+    if (!lab) return;
+    if (isGroupHeader(lab) || /:$/.test(lab) || (lab === lab.toUpperCase() && /[A-ZÉÈÊÀÇ]/.test(lab))){
+      flush();
+      put({label:lab, note:"", n:null, n1:null, part, group:true});
+      last = null;
+      return;
+    }
+    if (/^[a-zà-ÿœ(]/.test(lab) && last){ last.label += " " + lab; return; }   // suite de libellé coupé à la ligne
+    flush();
+    pending = lab;
+    last = null;
+  });
+  flush();
+
+  const empty = !res.ACTIF.rows.length && !res.PASSIF.rows.length &&
+                !res.ER.rows.length && !res.FLUX.rows.length;
+  return empty ? null : res;
+}
+
+/* onglets Bilan / Résultat / Flux : tableaux recopiés du PDF, style actuel */
+function stmtHtml(tabId, c){
+  const S = parsePdfStatements();
+  if (!S) return "";
+  const labN = c.labN, labN1 = c.labN1;
+
+  /* décimales des lignes du PDF (sinon un montant en millimes serait tronqué) */
+  const scanDec = v=>{ if (typeof v === "number" && Number.isFinite(v)){
+    const s = String(Math.abs(v)), i = s.indexOf(".");
+    if (i >= 0) FMT_DEC = Math.max(FMT_DEC, Math.min(3, s.length - i - 1));
+  }};
+  [S.ACTIF, S.PASSIF, S.ER, S.FLUX].forEach(b=>
+    b.rows.forEach(r=>{ scanDec(r.n); scanDec(r.n1); }));
+
+  const meta = [S.meta.sub, S.meta.unit].filter(Boolean).join(" · ");
+  const metaHtml = meta ? `
+    <p class="stmtmeta">${esc(meta)}</p>` : "";
+
+  const cell = v => (v === null || v === undefined) ? "" : fmtParen(v);
+  const rowHtml = r=>{
+    if (r.group) return `
+      <tr class="grp"><th colspan="4">${esc(r.label)}</th></tr>`;
+    const cls = r.total ? ` class="total"` : "";
+    return `
+      <tr${cls}><th scope="row">${esc(r.label)}</th><td class="note">${esc(r.note||"")}</td><td class="num">${cell(r.n)}</td><td class="num">${cell(r.n1)}</td></tr>`;
+  };
+  const table = (head, rows) => rows.length ? `
+    <table class="stmt">
+      <thead><tr><th>${esc(head)}</th><th class="note">Notes</th><th class="num">${esc(labN)}</th><th class="num">${esc(labN1)}</th></tr></thead>
+      <tbody>${rows.map(rowHtml).join("")}</tbody>
+    </table>` : "";
+  const splitParts = rows=>{
+    const out = [];
+    rows.forEach(r=>{
+      const p = r.part || "";
+      let cur = out[out.length-1];
+      if (!cur || cur.head !== p){ cur = {head:p, rows:[]}; out.push(cur); }
+      cur.rows.push(r);
+    });
+    return out;
+  };
+
+  if (tabId === "bilan"){
+    const a = splitParts(S.ACTIF.rows), p = splitParts(S.PASSIF.rows);
+    if (!a.length && !p.length) return "";
+    return `
+    <h2>Bilan</h2>${metaHtml}
+    ${a.map(x=>table(x.head || "Actifs", x.rows)).join("")}
+    ${p.map(x=>table(x.head || "Capitaux propres et passifs", x.rows)).join("")}
+    ${c.balanceLine}`;
+  }
+  if (tabId === "resultat"){
+    if (!S.ER.rows.length) return "";
+    return `
+    <h2>État de résultat</h2>${metaHtml}
+    ${table("Désignation", S.ER.rows)}
+    ${c.balanceLine}`;
+  }
+  if (tabId === "tresorerie"){
+    if (!S.FLUX.rows.length) return "";
+    return `
+    <h2>État des flux de trésorerie</h2>${metaHtml}
+    ${table("Désignation", S.FLUX.rows)}
+    ${c.balanceLine}`;
+  }
+  return "";
+}
+
 function pdfAutoImport(){
   if (!state.pdf.lines.length){ toast("Aucun PDF chargé. Importez d'abord un fichier PDF.","err"); return; }
   pdfDetectMeta();
@@ -1966,7 +2141,10 @@ function buildReport(){
          aucun tableau recréé, aucun texte ajouté */
       inner = pagesFor(t);
     } else {
-      inner = builtinPanel(t.id, c);
+      /* refonte demandée (bouton « Refondre » / « États ») : tableaux recopiés
+         du PDF, au style actuel — sinon tableaux d'agrégation habituels */
+      inner = (state.refonte && t.id !== "notes" && EXACT_TABS.includes(t.id)
+                ? stmtHtml(t.id, c) : "") || builtinPanel(t.id, c);
       inner += pagesFor(t);
       inner += imagesFor(t.id);
     }
@@ -2076,6 +2254,13 @@ ${inner}
   tr.grand th,tr.grand td{font-weight:800;background:#e7edf7;font-size:14.5px;
         border-top:2px solid var(--brand);border-bottom:2px solid var(--brand)}
   tr.resultat th,tr.resultat td{background:#eaf6f1;color:#0f5c43;font-weight:800}
+
+  /* états refondus : colonne NOTES + en-tête du modèle repris du PDF */
+  .stmtmeta{margin:0 0 12px;font-size:12px;text-transform:uppercase;letter-spacing:.9px;
+        color:var(--soft);border-left:3px solid var(--brand);padding-left:9px}
+  thead th.note{width:64px;text-align:center;border-left:1px solid var(--line)}
+  td.note{text-align:center;border-left:1px solid var(--line);color:var(--soft);
+        font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace;font-size:12px}
 
   .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
   .card{border:1px solid var(--line);border-top:3px solid var(--brand);border-radius:9px;padding:12px 14px;background:#fbfcfe}
@@ -2703,8 +2888,30 @@ $("btnPdfStmts").addEventListener("click", ()=>{
   if (!state.pdf.lines.length){ toast("Importez d'abord un PDF.","err"); return; }
   pdfDetectMeta();
   const r = pdfImportStatements();
+  /* les états du PDF sont repris en tableaux stylés : les pages scannées
+     sont retirées de l'onglet (bouton « Refondre » équivalent) */
+  const hasStmt = !!parsePdfStatements();
+  if (hasStmt){ state.refonte = true; clearExactPdfPages(); renderTabs(); }
   if (r.added){ renderRecords(); regenerate(); toast(r.added + " rubrique(s) d'état importée(s) · " + r.skipped + " ignorée(s).","ok"); }
+  else if (hasStmt){ regenerate(); toast("États du PDF repris en tableaux stylés.","ok"); }
   else toast("Aucune rubrique d'état détectée dans ce PDF.","err");
+});
+
+/* refonte : remplacer les pages PDF originales par les tableaux générés (style actuel) */
+$("btnPdfRestyle").addEventListener("click", ()=>{
+  const hadExact = state.tabs.some(t=>hasExactPdfPages(t));
+  state.refonte = true;
+  clearExactPdfPages();
+  if (!state.records.length && state.pdf.lines.length){
+    pdfDetectMeta();
+    const r = pdfImportStatements();
+    if (r.added) renderRecords();
+  }
+  renderTabs();
+  regenerate();
+  save();
+  toast(hadExact ? "Pages PDF remplacées par les tableaux stylés." : "Tableaux stylés affichés.", "ok");
+  status("Refonte appliquée : les onglets affichent les tableaux générés (chiffres du fichier inchangés).", "ok");
 });
 
 /* ============================================================
