@@ -257,7 +257,7 @@
           </div>
           <div class="hint">Saisie manuelle (PDF scanné / non extractible) :</div>
           <textarea class="field" id="manualEntry" placeholder="compte libellé N N-1" style="min-height:56px;font-family:var(--mono);font-size:12px"></textarea>
-          <div class="row"><button class="btn sm" id="btnManualAdd">➕ Ajouter</button></div>
+          <div class="row"><button class="btn sm" id="btnManualAdd">Ajouter</button></div>
         </div>
       </section>
 
@@ -290,7 +290,7 @@
         <div class="body">
           <div class="tablist" id="tabList"></div>
           <div class="row">
-            <button class="btn sm" id="btnAddTab">➕ Nouvel onglet</button>
+            <button class="btn sm" id="btnAddTab">Nouvel onglet</button>
             <button class="btn sm" id="btnResetTabs">↺ Réinitialiser</button>
           </div>
           <div class="hint">Ajoutez / supprimez / réordonnez les onglets (↑ ↓), masquez-les (œil) et renommez les personnalisés. Les onglets masqués n'apparaissent ni à l'écran ni à l'impression.</div>
@@ -337,7 +337,7 @@
         </span>
       </div>
       <div class="editbar" id="editBar">
-        <span>✏️ <b>Mode édition</b> : clique sur n'importe quel texte, nombre ou image du rapport pour le modifier. Les images se remplacent par un clic.</span>
+        <span><b>Mode édition</b> : clique sur n'importe quel texte, nombre ou image du rapport pour le modifier. Les images se remplacent par un clic.</span>
         <span class="grow"></span>
         <button class="ok" id="btnEditOk">✔ Valider</button>
         <button id="btnEditCancel">✖ Annuler</button>
@@ -1110,6 +1110,9 @@ async function insertExactPdfPages(){
     const tabId = cls[p];
     const tab = state.tabs.find(t=>t.id === tabId);
     if (!tab) continue;
+    /* la refonte est déjà active (clic pendant l'insertion) : les pages d'état
+       ne reviennent pas en image — seules les Notes restent des pages exactes */
+    if (state.refonte && tabId !== "notes") continue;
     try{
       const img = await pdfPageImage(p, 1700, 0.85);
       if (!Array.isArray(tab.pages)) tab.pages = [];
@@ -1507,9 +1510,30 @@ function stmtHtml(tabId, c){
   [S.ACTIF, S.PASSIF, S.ER, S.FLUX].forEach(b=>
     b.rows.forEach(r=>{ scanDec(r.n); scanDec(r.n1); }));
 
-  const meta = [S.meta.modele, S.meta.unit, S.meta.sub].filter(Boolean).join(" · ");
+  const meta = [S.meta.modele, S.meta.unit].filter(Boolean).join(" · ");
   const metaHtml = meta ? `
     <p class="stmtmeta">${esc(meta)}</p>` : "";
+
+  /* en-tête de page du PDF (société / adresse / MF) et n° de page en pied,
+     comme sur les pages originales : SOCIETE OUTIMAK … Page 1/2/3/4 */
+  const pageMap = (()=>{ try{
+    const det = classifyPdfPagesDetailed(state.pdf.pageTexts || []);
+    const cov = new Set(det.cover || []);
+    const pgs = Object.keys(det.assign || {}).map(Number)
+      .filter(p=>!cov.has(p)).sort((a,b)=>a-b);
+    const map = {}; let n = 0;
+    pgs.forEach(p=>{ const t = det.assign[p]; (map[t] = map[t]||[]).push(++n); });
+    return map;
+  }catch(e){ return {}; } })();
+  const mm = state.meta || {};
+  const hdr = [mm.societe, mm.adresse, mm.mf].map(v=>String(v||"").trim()).filter(Boolean);
+  const pdfHead = hdr.length ? `
+    <div class="pdfhead">${hdr.map(v=>`<div>${esc(v)}</div>`).join("")}</div>` : "";
+  const foot = no => no ? `
+    <div class="pdffoot">Page ${no}</div>` : "";
+  /* « Exercice non clôturé » : l'en-tête qui sépare les colonnes 2026 / 2025 */
+  const grpRow = S.meta.sub ? `
+    <tr class="subgrp"><th colspan="2"></th><th colspan="2">${esc(S.meta.sub)}</th></tr>` : "";
 
   const cell = v => (v === null || v === undefined) ? "" : fmtParen(v);
   const rowHtml = r=>{
@@ -1521,7 +1545,7 @@ function stmtHtml(tabId, c){
   };
   const table = (head, rows) => rows.length ? `
     <table class="stmt">
-      <thead><tr><th>${esc(head)}</th><th class="note">Notes</th><th class="num">${esc(labN)}</th><th class="num">${esc(labN1)}</th></tr></thead>
+      <thead>${grpRow}<tr><th>${esc(head)}</th><th class="note">Notes</th><th class="num">${esc(labN)}</th><th class="num">${esc(labN1)}</th></tr></thead>
       <tbody>${rows.map(rowHtml).join("")}</tbody>
     </table>` : "";
   const splitParts = rows=>{
@@ -1538,24 +1562,26 @@ function stmtHtml(tabId, c){
   if (tabId === "bilan"){
     const a = splitParts(S.ACTIF.rows), p = splitParts(S.PASSIF.rows);
     if (!a.length && !p.length) return "";
+    const tbl = (x, i) => `${pdfHead}
+    ${table(x.head || "Actifs", x.rows)}${foot(pageMap["bilan"] ? pageMap["bilan"][i] : null)}`;
     return `
-    <h2>Bilan</h2>${metaHtml}
-    ${a.map(x=>table(x.head || "Actifs", x.rows)).join("")}
-    ${p.map(x=>table(x.head || "Capitaux propres et passifs", x.rows)).join("")}
+    <h2>BILAN</h2>${metaHtml}
+    ${a.map((x,i)=>tbl(x,i)).join("")}
+    ${p.map((x,i)=>tbl(x, a.length+i)).join("")}
     ${c.balanceLine}`;
   }
   if (tabId === "resultat"){
     if (!S.ER.rows.length) return "";
     return `
-    <h2>État de résultat</h2>${metaHtml}
-    ${table("Désignation", S.ER.rows)}
+    <h2>ÉTAT DE RÉSULTAT</h2>${metaHtml}
+    ${pdfHead}${table("DESIGNATION", S.ER.rows)}${foot(pageMap["resultat"] ? pageMap["resultat"][0] : null)}
     ${c.balanceLine}`;
   }
   if (tabId === "tresorerie"){
     if (!S.FLUX.rows.length) return "";
     return `
-    <h2>État des flux de trésorerie</h2>${metaHtml}
-    ${table("Désignation", S.FLUX.rows)}
+    <h2>ÉTAT DES FLUX DE TRÉSORERIE</h2>${metaHtml}
+    ${pdfHead}${table("DESIGNATION", S.FLUX.rows)}${foot(pageMap["tresorerie"] ? pageMap["tresorerie"][0] : null)}
     ${c.balanceLine}`;
   }
   return "";
@@ -2261,6 +2287,10 @@ ${inner}
   tr.resultat th,tr.resultat td{background:#eaf6f1;color:#0f5c43;font-weight:800}
 
   /* états refondus : colonne NOTES + en-tête du modèle repris du PDF */
+  .pdfhead{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.7px;
+           color:var(--soft);line-height:1.55;margin:0 0 8px}
+  .pdffoot{margin:-10px 0 16px;text-align:right;font-size:11px;color:var(--soft);letter-spacing:.6px}
+  tr.subgrp th{background:#eef3fa;text-align:center;color:var(--ink)}
   .stmtmeta{margin:0 0 12px;font-size:12px;text-transform:uppercase;letter-spacing:.9px;
         color:var(--soft);border-left:3px solid var(--brand);padding-left:9px}
   thead th.note{width:64px;text-align:center;border-left:1px solid var(--line)}
@@ -2949,7 +2979,7 @@ function renderTabs(){
       <button class="move" data-down="${i}" title="Descendre">▼</button>
       <input type="text" data-lab="${i}" value="${esc(t.label)}" ${t.kind==="builtin"?"":' placeholder="Titre de l\'onglet"'}>
       <span class="kind">${t.kind==="builtin"?"base":"perso"}${pages.length?` · ${pages.length} p.`:""}</span>
-      ${edited ? `<span class="edited" title="Contenu modifié à la main dans l'aperçu">✏️ modifié
+      ${edited ? `<span class="edited" title="Contenu modifié à la main dans l'aperçu">modifié
           <button class="restore" data-unedit="${i}" title="Revenir au contenu généré automatiquement">↺</button></span>` : ""}
       <button class="move" data-dup="${i}" title="Dupliquer l'onglet">⧉</button>
       <button class="eye" data-eye="${i}" title="Afficher / masquer" aria-label="Afficher ou masquer l'onglet">${t.visible?"◉":"◎"}</button>
