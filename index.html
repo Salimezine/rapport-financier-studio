@@ -1496,16 +1496,31 @@ function parsePdfStatements(){
   return empty ? null : res;
 }
 
-/* n° de page des sections du PDF : {bilan:[1,2], resultat:[3], …} — même
-   numérotation que le fichier original (Page 1/2/3/4/…) */
-function stmtPageMap(){
+/* n° de page de CHAQUE page du PDF hors couverture : {2:1, 3:2, …} — même
+   numérotation que le fichier original (couverture non numérotée), quelle que
+   soit la société ou le nombre de pages */
+function pdfPageSeq(){
   try{
     const det = classifyPdfPagesDetailed(state.pdf.pageTexts || []);
     const cov = new Set(det.cover || []);
     const pgs = Object.keys(det.assign || {}).map(Number)
       .filter(p=>!cov.has(p)).sort((a,b)=>a-b);
-    const map = {}; let n = 0;
-    pgs.forEach(p=>{ const t = det.assign[p]; (map[t] = map[t]||[]).push(++n); });
+    const seq = {}; let n = 0;
+    pgs.forEach(p=>{ seq[p] = ++n; });
+    return seq;
+  }catch(e){ return {}; }
+}
+
+/* n° de page des sections du PDF : {bilan:[1,2], resultat:[3], …} */
+function stmtPageMap(){
+  try{
+    const det = classifyPdfPagesDetailed(state.pdf.pageTexts || []);
+    const seq = pdfPageSeq();
+    const map = {};
+    Object.keys(det.assign || {}).forEach(p=>{
+      if (seq[p] == null) return;
+      const t = det.assign[p]; (map[t] = map[t]||[]).push(seq[p]);
+    });
     return map;
   }catch(e){ return {}; }
 }
@@ -1601,6 +1616,146 @@ function stmtHtml(tabId, c){
     ${c.balanceLine}`;
   }
   return "";
+}
+
+/* ---------- Notes du PDF → tableaux : une table par « Note N° X » ----------
+   Reprend les pages « Notes » TELLES QUELLES : titre de note, en-tête de
+   colonnes du fichier (Compte / Libellé / années / Variation), lignes de
+   comptes, lignes « Total », libellés coupés à la ligne, montants bruts
+   (négatifs entre parenthèses). Rien n'est calculé, rien n'est inventé.
+   Générique : aucune société, colonne ni pagination figée — tout est lu dans
+   le texte des pages (y compris l'en-tête société et le « Page N » du fichier).
+   Si le PDF ne se laisse pas découper → null : l'onglet garde alors ses
+   pages exactes, jamais une reconstruction approximative. */
+function parsePdfNotes(){
+  try{
+    const texts = state.pdf.pageTexts || [];
+    if (!texts.length) return null;
+    const det = classifyPdfPagesDetailed(texts);
+    const cov = new Set(det.cover || []);
+    const notePages = Object.keys(det.assign || {}).map(Number)
+      .filter(p => !cov.has(p) && det.sections[p] === "notes")
+      .sort((a,b)=>a-b);
+    if (!notePages.length) return null;
+
+    const AMT = "\\((?:\\d{1,3}(?:[ \\u00a0]\\d{3})+|\\d+)(?:,\\d+)?\\)|(?:\\d{1,3}(?:[ \\u00a0]\\d{3})+|\\d+)(?:,\\d+)?";
+    const YEAR = /^(?:19|20)\d{2}$/;
+    const isTotal = s => /^(total|totaux|sous[- ]?total)\b/i.test(s);
+    const isTitle = s => /^note\s*(?:n[°o]\s*)?\d+/i.test(s) && !/^notes aux/i.test(s);
+    const isCols  = s => /^compte\s+libell[ée]/i.test(s);
+    /* montants finaux d'une ligne, gardés BRUTS (repris du fichier) ; une
+       année collée au libellé (« EXERCICE 2002 ») n'est pas un montant */
+    const stripVals = (t, want) => {
+      const vals = []; let s = t;
+      while (vals.length < want){
+        const m = s.match(new RegExp("\\s+(" + AMT + ")$"));
+        if (!m) break;
+        if (YEAR.test(m[1]) && vals.length) break;
+        vals.unshift(m[1]); s = s.slice(0, m.index);
+      }
+      return {label:s.trim(), vals:vals};
+    };
+
+    const groups = [];
+    let g = null, seg = null, cols = null, valCount = 2,
+        nextTitle = "", pending = "", last = null;
+    const ensureGroup = p =>{ if (!g || g.page !== p){ g = {page:p, items:[], head:[], foot:""}; groups.push(g); } return g; };
+    const ensureSeg = p =>{
+      ensureGroup(p);
+      if (!seg || seg.page !== p){ seg = {page:p, cols:cols, rows:[], title:nextTitle}; g.items.push(seg); nextTitle = ""; }
+      else if (nextTitle){ seg.title = nextTitle; nextTitle = ""; }
+      return seg;
+    };
+
+    notePages.forEach(p=>{
+      const lines = String(texts[p-1] || "").split("\n").map(s=>s.trim()).filter(Boolean);
+      const grp = ensureGroup(p);
+      let inHead = true;                       // en-tête de page : jusqu'au 1er contenu
+      for (let i=0;i<lines.length;i++){
+        const t = lines[i];
+        if (/^page\s*\d+$/i.test(t)){ grp.foot = grp.foot || t; continue; }   // pagination du fichier
+        /* titre de table : ligne non bruit, sans montant, suivie d'un en-tête
+           de colonnes — « Note N° 13 : … », « Annexe 1 : … », tout libellé
+           que le fichier met au-dessus d'un tableau */
+        if (!isTotal(t) && !isNoiseLine(t) && !stripVals(t, valCount).vals.length && isCols(lines[i+1] || "")){
+          seg = null; pending = ""; last = null; nextTitle = t; inHead = false; continue;
+        }
+        if (inHead && (isTitle(t) || isCols(t) || stripVals(t, valCount).vals.length)) inHead = false;
+        if (inHead){ if (isNoiseLine(t)) grp.head.push(t); continue; }        // SOCIETE / adresse / MF …
+        if (isTitle(t)){ seg = null; pending = ""; last = null; nextTitle = t; continue; }
+        if (isCols(t)){ // en-tête de colonnes du fichier
+          const years = (t.match(/\b(?:19|20)\d{2}\b/g) || []).slice(0,2);
+          const hasVar = /variation/i.test(t);
+          valCount = years.length + (hasVar ? 1 : 0);
+          if (!valCount){                                  // pas d'années lisibles : on garde 2 colonnes
+            valCount = 2;
+            cols = ["Compte","Libellé"].concat([state.meta.labN, state.meta.labN1].filter(x=>x && x !== "N"));
+          } else cols = ["Compte","Libellé"].concat(years);
+          if (hasVar) cols.push("Variation");
+          while (cols.length < 2 + valCount) cols.splice(2, 0, "");
+          ensureSeg(p); continue;
+        }
+        const tot = isTotal(t);
+        if (!tot && isNoiseLine(t)) continue;               // bruit (sauf « Total … » du fichier)
+        if (!cols) continue;                                // avant le 1er en-tête : rien à faire
+        const sv = stripVals(t, valCount);
+        if (sv.vals.length){                                // ligne de données
+          let label = sv.label, compte = "";
+          const cm = label.match(/^(\d{6,12})\b\s*/);
+          if (cm){ compte = cm[1]; label = label.slice(cm[0].length); }
+          if (pending){ label = (pending + " " + label).trim(); pending = ""; }
+          const row = {compte:compte, label:label, vals:sv.vals, total:tot};
+          ensureSeg(p).rows.push(row); last = row; continue;
+        }
+        /* pas de montant : libellé coupé à la ligne — soit il annonce la
+           ligne suivante (« Amortissements Equipements de » + compte), soit il
+           continue la ligne précédente (« bureau » / « INFORMATIQU ») */
+        const nx = lines[i+1] || "";
+        const nextData = !isTotal(nx) && stripVals(nx, valCount).vals.length > 0;
+        if (nextData) pending = t;
+        else if (last) last.label += " " + t;
+        else pending = pending ? pending + " " + t : t;
+      }
+    });
+
+    const out = groups.filter(gr => gr.items.some(it => it.rows.length));
+    return out.length ? out : null;
+  }catch(e){ console.error(e); return null; }
+}
+
+/* pages « Notes » recopiées au style refonte : en-tête de page repris du
+   fichier (société / adresse / MF / titre) et « Page N » en pied — le tout
+   tel que sur les pages originales, pour n'importe quelle société */
+function notesRestyleHtml(){
+  const groups = parsePdfNotes();
+  if (!groups || !groups.length) return "";
+  const seq = pdfPageSeq();
+  const cell = v => (v === null || v === undefined) ? "" : esc(String(v));
+  return groups.map(gr=>{
+    const body = gr.items.map(it=>{
+      const h = it.title ? `<h3>${esc(it.title)}</h3>` : "";
+      if (!it.rows.length) return h;
+      const need = Math.max(0, it.cols.length - 2);
+      const head = `<tr>${it.cols.map((c,i)=> i < 2 ? `<th>${esc(c)}</th>` : `<th class="num">${esc(c)}</th>`).join("")}</tr>`;
+      const rows = it.rows.map(r=>{
+        const vals = [];
+        for (let i=0;i<need;i++) vals.push(r.vals[i] != null ? r.vals[i] : "");
+        return `
+      <tr${r.total ? ' class="total"' : ""}><td class="compte">${cell(r.compte)}</td><th scope="row">${cell(r.label)}</th>${vals.map(v=>`<td class="num">${cell(v)}</td>`).join("")}</tr>`;
+      }).join("");
+      return `${h}
+    <table class="stmt">
+      <thead>${head}</thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+    }).join("");
+    if (!body) return "";
+    const head = gr.head.length
+      ? `<div class="pdfhead">${gr.head.map(v=>`<div>${esc(v)}</div>`).join("")}</div>` : "";
+    const foot = gr.foot ? `<div class="pdffoot">${esc(gr.foot)}</div>`
+                         : pdfFootHtml(seq[gr.page] || null);
+    return `<div class="notepage">${head}${body}${foot}</div>`;
+  }).join("");
 }
 
 function pdfAutoImport(){
@@ -2191,16 +2346,21 @@ function buildReport(){
       inner += imagesFor(t.id);
     } else if (EXACT_TABS.includes(t.id) && hasExactPdfPages(t)){
       /* section présente dans le PDF : pages originales uniquement, à l'identique —
-         aucun tableau recréé, aucun texte ajouté. La refonte ajoute en plus,
-         APRÈS les pages, le bloc « Rapport » (Méthodologie / Notes / Contrôles)
-         au style des états : en-tête société + Page N en pied */
-      inner = pagesFor(t);
+         aucun tableau recréé, aucun texte ajouté. En refonte, les NOTES sont
+         recopiées en tableaux (une table par « Note N° X », lignes exactes) ;
+         si le PDF ne se laisse pas découper, on garde les pages exactes.
+         Le bloc « Rapport » (Méthodologie / Notes / Contrôles) suit APRÈS. */
+      inner = (state.refonte && t.id === "notes" ? notesRestyleHtml() : "") || pagesFor(t);
       if (state.refonte && t.id === "notes") inner += builtinPanel("notes", c);
     } else {
       /* refonte demandée (bouton « Refondre » / « États ») : tableaux recopiés
          du PDF, au style actuel — sinon tableaux d'agrégation habituels */
-      inner = (state.refonte && t.id !== "notes" && EXACT_TABS.includes(t.id)
-                ? stmtHtml(t.id, c) : "") || builtinPanel(t.id, c);
+      if (state.refonte && t.id === "notes"){
+        inner = notesRestyleHtml() + builtinPanel("notes", c);
+      } else {
+        inner = (state.refonte && t.id !== "notes" && EXACT_TABS.includes(t.id)
+                  ? stmtHtml(t.id, c) : "") || builtinPanel(t.id, c);
+      }
       inner += pagesFor(t);
       inner += imagesFor(t.id);
     }
@@ -2321,6 +2481,13 @@ ${inner}
   thead th.note{width:64px;text-align:center;border-left:1px solid var(--line)}
   td.note{text-align:center;border-left:1px solid var(--line);color:var(--soft);
         font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace;font-size:12px}
+  /* Notes recopiées : une table par « Note N° X », en-tête et n° de page du fichier */
+  .notepage{margin-top:18px}
+  .notepage:first-child{margin-top:0}
+  .notepage h3{margin:16px 0 0;font-size:14.5px;color:var(--brand)}
+  .notepage:first-child h3:first-child{margin-top:0}
+  td.compte{white-space:nowrap;color:var(--soft);font-size:12.4px;
+        font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace}
 
   .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
   .card{border:1px solid var(--line);border-top:3px solid var(--brand);border-radius:9px;padding:12px 14px;background:#fbfcfe}
@@ -2376,8 +2543,15 @@ ${inner}
     .rpage{page-break-before:always;border-top:0;padding-top:0}
     /* 1re page originale d'une section : le saut vient déjà du panneau précédent */
     .rpageexact:first-child{page-break-before:auto}
+    /* chaque page de Notes recopiée démarre sur sa propre page imprimée,
+       comme le fichier d'origine (Page 5 / 6 / 7 / 8). Syntaxe moderne :
+       « page-break-before:always » mélangé à « auto » fait disparaître le
+       bloc aux yeux de Chrome à l'impression */
+    .notepage{break-before:page}
+    .notepage:first-child{break-before:auto}
     thead{display:table-header-group}
     h2{page-break-after:avoid}
+    h3{page-break-after:avoid}
     a{color:inherit;text-decoration:none}
     .foot{position:fixed;bottom:0;left:0;right:0}
   }
