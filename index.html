@@ -2379,10 +2379,11 @@ ${inner}
 <title>${esc(title)}</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='10'%20fill='%231c2321'/%3E%3Ctext%20x='32'%20y='43'%20font-family='Georgia,serif'%20font-style='italic'%20font-size='27'%20fill='%23f5efe0'%20text-anchor='middle'%3EBS%3C/text%3E%3C/svg%3E">
 <style>
-  :root{--ink:#16202f;--soft:#5b6b84;--line:#d5deeb;--brand:#1e40af;--bg:#fff;--ok:#12805c;--ko:#c0392b;}
+  :root{--ink:#16202f;--soft:#5b6b84;--line:#d5deeb;--brand:#1e40af;--bg:#fff;--ok:#12805c;--ko:#c0392b;
+        --wash:#eef3fa;--zebra:#fafcfe;--head:#33466b;}
   *{box-sizing:border-box}
   html,body{margin:0;padding:0}
-  body{font:14px/1.55 "Segoe UI",Roboto,-apple-system,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);}
+  body{font:14px/1.55 "Segoe UI",Roboto,-apple-system,Helvetica,Arial,sans-serif;color:var(--ink);background:#f4f7fb;}
   .wrap{max-width:900px;margin:0 auto;padding:26px 30px 60px}
   @page{size:A4;margin:16mm 14mm}
 
@@ -2402,7 +2403,9 @@ ${inner}
   .rtab.active::before{transform:scaleX(1)}
   .rtab:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
   .rpanel{display:none}
-  .rpanel.active{display:block;animation:panelin .3s ease both}
+  .rpanel.active{display:block;animation:panelin .3s ease both;background:#fff;border:1px solid var(--line);
+                 border-radius:12px;padding:24px 28px 30px;margin-bottom:26px;
+                 box-shadow:0 4px 18px rgba(22,32,47,.07)}
   @keyframes panelin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:reduce){
     .rtab,.rtab::before{transition:none}
@@ -2411,7 +2414,10 @@ ${inner}
   }
 
   h1{font-size:26px;margin:0 0 6px;color:var(--brand);letter-spacing:.3px}
-  h2{font-size:19px;margin:26px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--line);color:var(--brand)}
+  h2{position:relative;font-size:19px;margin:26px 0 12px;padding-bottom:8px;
+      border-bottom:1px solid var(--line);color:var(--brand);font-weight:700;letter-spacing:.2px}
+  h2::after{content:"";position:absolute;left:0;bottom:-1px;width:64px;height:2px;
+            background:var(--brand);border-radius:2px}
   h3{font-size:15px;margin:20px 0 8px}
   p{margin:8px 0}
   .muted{color:var(--soft)}
@@ -2421,7 +2427,8 @@ ${inner}
   .cover{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:8px;background:#fff;box-shadow:0 2px 10px rgba(23,38,61,.06)}
   .coverband{background:linear-gradient(90deg,var(--brand),#2563eb);color:#fff;text-align:center;padding:10px 16px;font-size:12px;font-weight:700;letter-spacing:3px;text-transform:uppercase}
   .coverbody{text-align:center;padding:30px 28px 22px}
-  .cover h1{font-size:34px;margin:4px 0 12px;letter-spacing:.2px}
+  .cover h1{font-family:Georgia,"Times New Roman",serif;font-size:35px;margin:4px 0 12px;
+            letter-spacing:.4px;font-weight:700}
   .cover .sub{display:inline-block;background:#eef2f8;border:1px solid var(--line);color:var(--brand);border-radius:999px;padding:4px 16px;font-size:14px;font-weight:700}
   .coverrule{width:64px;height:3px;background:var(--brand);border-radius:2px;margin:20px auto 14px}
   .coverinfos p{margin:3px 0;font-size:13.5px;color:var(--ink)}
@@ -2431,7 +2438,8 @@ ${inner}
   .cover .meta b{font-size:15px}
   .coverbal{margin-top:14px}
   .coverbal p{margin:0}
-  .coverband,.cover .meta div,.card,thead th,tr.grp,tr.total,tr.grand{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .coverband,.cover .meta div,.card,thead th,tr.grp,tr.total,tr.grand,tr.subgrp,tr.resultat th,tr.resultat td,
+  tbody tr:nth-child(even) th,tbody tr:nth-child(even) td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 
   /* présentation */
   .prescard{border:1px solid var(--line);border-left:4px solid var(--brand);background:#fbfcfe;border-radius:8px;padding:14px 16px;margin:10px 0;line-height:1.6}
@@ -2450,22 +2458,24 @@ ${inner}
   ol.toc a::after{content:" ›";color:var(--soft)}
 
   /* tableaux : style grand livre — cadre fin, chiffres alignés, totaux très lisibles */
-  table{width:100%;border-collapse:collapse;margin:10px 0 18px;font-size:13.2px;
-        border:1px solid var(--line);background:#fff}
-  thead th{background:#f4f7fb;border-top:3px solid var(--ink);border-bottom:1px solid var(--line);
-           padding:9px 12px;text-align:left;font-size:11.5px;font-weight:700;text-transform:uppercase;
-           letter-spacing:1px;color:var(--soft);white-space:nowrap}
+  table{width:100%;border-collapse:collapse;margin:12px 0 20px;font-size:13.2px;
+        border:1px solid var(--line);background:#fff;box-shadow:0 1px 2px rgba(22,32,47,.05)}
+  thead th{background:var(--wash);border-top:3px solid var(--brand);border-bottom:1px solid var(--line);
+           padding:9px 12px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;
+           letter-spacing:1.1px;color:var(--head);white-space:nowrap}
   thead th.num{width:132px;text-align:right;border-left:1px solid var(--line)}
   tbody th{font-weight:400;text-align:left;padding:8px 12px;border-bottom:1px solid #eef1f6}
   tbody td{padding:8px 12px;border-bottom:1px solid #eef1f6;border-left:1px solid #eef1f6}
   tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
-  tbody tr:hover th,tbody tr:hover td{background:#f7fafd}
+  /* lignes zébrées très pales : lecture facilitée sur les grands états */
+  tbody tr:nth-child(even) th,tbody tr:nth-child(even) td{background:var(--zebra)}
+  tbody tr:hover th,tbody tr:hover td{background:#f2f7fd}
   td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;
         font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace;font-size:12.6px}
-  tr.grp th{background:#eef3fa;font-weight:700;text-transform:uppercase;letter-spacing:.9px;font-size:11.8px;
+  tr.grp th{background:var(--wash);font-weight:700;text-transform:uppercase;letter-spacing:.9px;font-size:11.8px;
         color:var(--brand);border-top:1px solid var(--line);border-bottom:1px solid var(--line);
         box-shadow:inset 4px 0 0 var(--brand);padding-left:14px}
-  tr.total th,tr.total td{font-weight:700;background:#f4f7fb;
+  tr.total th,tr.total td{font-weight:700;background:#f2f6fc;
         border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
   tr.grand th,tr.grand td{font-weight:800;background:#e7edf7;font-size:14.5px;
         border-top:2px solid var(--brand);border-bottom:2px solid var(--brand)}
@@ -2473,24 +2483,29 @@ ${inner}
 
   /* états refondus : colonne NOTES + en-tête du modèle repris du PDF */
   .pdfhead{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.7px;
-           color:var(--soft);line-height:1.55;margin:0 0 8px}
-  .pdffoot{margin:-10px 0 16px;text-align:right;font-size:11px;color:var(--soft);letter-spacing:.6px}
-  tr.subgrp th{background:#eef3fa;text-align:center;color:var(--ink)}
+           color:var(--soft);line-height:1.6;margin:0 0 12px;padding-bottom:10px;
+           border-bottom:1px solid var(--line)}
+  .pdfhead div:first-child{font-size:12.5px;font-weight:800;color:var(--ink);letter-spacing:1.4px}
+  .pdffoot{margin:-4px 0 18px;padding-top:7px;border-top:1px solid var(--line);
+           text-align:right;font-size:10.5px;color:var(--soft);letter-spacing:.6px}
+  tr.subgrp th{background:var(--wash);text-align:center;color:var(--ink)}
   .stmtmeta{margin:0 0 12px;font-size:12px;text-transform:uppercase;letter-spacing:.9px;
         color:var(--soft);border-left:3px solid var(--brand);padding-left:9px}
   thead th.note{width:64px;text-align:center;border-left:1px solid var(--line)}
   td.note{text-align:center;border-left:1px solid var(--line);color:var(--soft);
         font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace;font-size:12px}
   /* Notes recopiées : une table par « Note N° X », en-tête et n° de page du fichier */
-  .notepage{margin-top:18px}
-  .notepage:first-child{margin-top:0}
-  .notepage h3{margin:16px 0 0;font-size:14.5px;color:var(--brand)}
+  .notepage{margin-top:0;padding-top:16px;border-top:3px double var(--line)}
+  .notepage:first-child{margin-top:0;padding-top:0;border-top:0}
+  .notepage h3{margin:18px 0 0;font-size:14.5px;color:var(--brand);font-weight:700;
+               padding:3px 0 3px 11px;border-left:4px solid var(--brand)}
   .notepage:first-child h3:first-child{margin-top:0}
   td.compte{white-space:nowrap;color:var(--soft);font-size:12.4px;
         font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace}
 
   .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
-  .card{border:1px solid var(--line);border-top:3px solid var(--brand);border-radius:9px;padding:12px 14px;background:#fbfcfe}
+  .card{border:1px solid var(--line);border-top:3px solid var(--brand);border-radius:10px;padding:12px 14px;
+        background:#fbfcfe;box-shadow:0 1px 3px rgba(22,32,47,.05)}
   .card span{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--soft)}
   .card b{font-size:19px;font-variant-numeric:tabular-nums;color:var(--brand)}
   .card i{font-style:normal;font-size:12px;color:var(--soft)}
@@ -2532,7 +2547,8 @@ ${inner}
     body{background:#fff;font-size:11.5px}
     .wrap{max-width:none;margin:0;padding:0}
     .rtabs,.printbtn{display:none !important}
-    .rpanel{display:block !important}
+    .rpanel,.rpanel.active{display:block !important;background:none;border:0;box-shadow:none;
+                            padding:0;border-radius:0;margin-bottom:0}
     .rpanel + .rpanel{page-break-before:always}
     .card,.cover,.notes,.fig{page-break-inside:avoid}
     tr{page-break-inside:avoid}          /* pas de ligne coupée en deux sur une page */
@@ -2547,11 +2563,18 @@ ${inner}
        comme le fichier d'origine (Page 5 / 6 / 7 / 8). Syntaxe moderne :
        « page-break-before:always » mélangé à « auto » fait disparaître le
        bloc aux yeux de Chrome à l'impression */
-    .notepage{break-before:page}
+    .notepage{break-before:page;border-top:0;padding-top:0}
     .notepage:first-child{break-before:auto}
     thead{display:table-header-group}
     h2{page-break-after:avoid}
     h3{page-break-after:avoid}
+    /* le bloc « Notes & rapport » généré démarre sur sa propre page, après la
+       dernière page de Notes recopiée, et est compacté pour tenir sur une feuille */
+    .notepage + h2{break-before:page;margin:14px 0 8px}
+    .notepage + h2 ~ table{font-size:11px;margin:8px 0 6px}
+    .notepage + h2 ~ table thead th{padding:6px 10px}
+    .notepage + h2 ~ table tbody th,.notepage + h2 ~ table tbody td{padding:5px 10px}
+    .notepage + h2 ~ .pdfhead{margin-bottom:8px;padding-bottom:7px}
     a{color:inherit;text-decoration:none}
     .foot{position:fixed;bottom:0;left:0;right:0}
   }
